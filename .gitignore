@@ -1,0 +1,16 @@
+*
+!/.gitignore
+!/src/
+!/src/*.cs
+!/MakeIcon.ps1
+!/src/Main.xaml
+!/src/Playback.xaml
+!/src/*.manifest
+!/tests/
+!/tests/*.cs
+!/tests/*.ps1
+!/build.ps1
+!/README.md
+!/HANDOFF.md
+!/PrepareTools.ps1
+!/THIRD_PARTY.md
