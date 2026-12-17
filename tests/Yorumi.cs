@@ -11,6 +11,11 @@ partial class Tests {
     static void YorumiTests(){
         var root=FixturePath(@"番剧下载");
         Func<string,Video> parse=name=>Video.Describe(Path.Combine(root,name),root);
+        var crc=parse(@"星空\[Team][Star][11][x265_ma10p_aac][1080p][BDrip](1A74E477).mkv");
+        Assert(crc.Ep==11 && parse(@"星空\Star [AB12E477].mkv").Ep==0,"an E in a checksum cannot supply an episode number");
+        crc.Ep=477;
+        var legacyCrc=new Library{Inventory=new List<Video>{crc}};
+        Assert(MediaRecognition.Repair(legacyCrc) && crc.Ep==11 && !MediaRecognition.Repair(legacyCrc),"repair legacy checksum numbers only once");
         var external=Enumerable.Range(1,10).Reverse().Select(n=>parse(@"星空 2\[Team] Star Sky 2 - "+n.ToString("00")+" [WebRip 1080p HEVC-10bit AAC].mkv")).ToList();
         var work=Work.Build(external).Single();
         Assert(work.Rows.Select(x=>x.Ep).SequenceEqual(Enumerable.Range(1,10)) && work.Rows.All(v=>v.Version=="WEB / TV"),"title numeral followed by a separated episode is not a range");

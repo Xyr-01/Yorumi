@@ -160,7 +160,7 @@ public partial class Video {
             return new Video{IsBook=true,FileName=path,Series=series==""?dir:series,Volume=no,Version=Path.GetExtension(path).Substring(1).ToUpperInvariant(),Check="按文件名识别"};
         }
         var m=Regex.Match(s,@"(?i)(?:S\d{1,3}E|第|EP)(\d{1,4})(?=话|話|集|v\d|[\]】 ._]|$)");
-        if(!m.Success)m=EpisodeMatch(s);
+        if(!m.Success)m=EpisodeMatch(WithoutChecksum(s));
         int ep=m.Success && !m.Groups[2].Success?int.Parse(m.Groups[1].Value):0;
         if(ep==1080||ep==720||ep==2160||ep>=1900)ep=0;
         string name=Regex.Replace(s,@"^(?:\[[^\]]+\]|【[^】]+】)\s*(?=\D)","");

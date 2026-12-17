@@ -63,6 +63,13 @@ internal static class MediaRecognition {
                 if(medium!="未知" && medium!=row.Version){row.Version=medium;changed=true;}
             }
             if(edit!=null && (edit.Episode>0 || !String.IsNullOrEmpty(edit.Film)))continue;
+            if(row.Ep>0 && row.OriginalEp==0 && row.CatalogId==0 && row.Extra==null &&
+                Video.Checksum.Matches(row.Leaf).Cast<Match>().Any(m=>Regex.IsMatch(m.Value,@"(?i)e0*"+row.Ep+"$"))){
+                var clean=Video.Describe(row.FileName,Video.RootOf(row.FileName)??db.DownloadPath);
+                if(clean!=null && clean.Extra==null && clean.Ep!=row.Ep){
+                    row.Ep=clean.Ep;changed=true;
+                }
+            }
             if(row.Ep>0 || row.Extra!=null && !row.IsFilm && row.Extra!="特别篇 / 电影")continue;
             var old=row.Extra;
             bool mixed=LibraryTitles.MixedPackage.IsMatch(row.Arc??"");

@@ -24,8 +24,11 @@ public partial class Video {
     // A labelled episode is stronger evidence than an earlier bracketed number
     // in a series name. Keep ranges together and never parse "第 2 季" as EP02.
     static readonly Regex MarkedNumber=new Regex(@"(?i)(?:S\d{1,3}[ ._-]*E|(?<![a-z])(?:EP?|Episode)[ ._-]*|第\s*(?=\d{1,3}(?:\.\d+)?\s*[话話集])|(?<!\d)\s[-–—]\s+|(?<=\s[1-9])\s[-–—]\s+(?=0\d|\d{2,3}\s*[\[【(])|(?:S\d{1,3}|第\s*\d+\s*[季期])\s*[-–—]\s+)(\d{1,3}(?:\.\d{1,2})?)(?:\s*[-~～–]\s*E?(\d{1,3}))?(?=$|[. +_\]】()话話集]|[-–—]\s*[\[【(]|[\[【「]|TV|v\d|END|全集)");
+    // Preserve offsets used by callers, but never read the suffix of a CRC as E123.
+    internal static readonly Regex Checksum=new Regex(@"(?i)(?<![a-z0-9])[0-9a-f]{8}(?![a-z0-9])");
+    static string WithoutChecksum(string name){return Checksum.Replace(name,"________");}
     internal static Match MarkedEpisode(string name){
-        var number=MarkedNumber.Match(name);
+        var number=MarkedNumber.Match(WithoutChecksum(name));
         return number.Success && number.Groups[1].Value!="480" && number.Groups[1].Value!="720"?number:Match.Empty;
     }
     public static Video Describe(string path,string root){
