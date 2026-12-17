@@ -56,7 +56,20 @@ public static class Player {
 }
 partial class App {
     string player;
-    Playback playback;
+    Process playback;
+    static string PlaybackProfile(){
+        string dir=Path.Combine(BuildInfo.Root,"Data","mpv");
+        Directory.CreateDirectory(Path.Combine(dir,"Screenshots"));
+        foreach(string name in new[]{"mpv.conf","input.conf","scripts/osc.lua","scripts/thumbfast.lua","scripts/prefer_chs.lua","script-opts/thumbfast.conf"}){
+            string path=Path.Combine(dir,name);
+            if(File.Exists(path))continue;
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            using(var input=typeof(App).Assembly.GetManifestResourceStream(Path.GetFileName(name)))
+            using(var output=new FileStream(path,FileMode.CreateNew,FileAccess.Write))input.CopyTo(output);
+
+        }
+        return dir;
+    }
     void SetupPlayback(){
         player=Player.Locate(db.PlayerPath);
         Toggle("MpvOriginal",db.MpvOriginal,v=>db.MpvOriginal=v);
@@ -69,10 +82,16 @@ partial class App {
             if(!v.IsBook && !File.Exists(player) && !SelectPlayer())return;
             var command=Player.Command(v,player,db.MpvOriginal);
             if(!v.IsBook && BuildInfo.Bundled(player,BuildInfo.Mpv)){
-                if(playback!=null)playback.Close();
-                playback=new Playback(win,command,v.Series+" · "+v.DisplaySlot);
-                playback.Closed+=delegate{playback=null;};
-                playback.Show();
+                if(playback!=null && !playback.HasExited)playback.CloseMainWindow();
+                command.EnvironmentVariables["PATH"]=Path.GetDirectoryName(BuildInfo.Mpv)+";"+Environment.GetEnvironmentVariable("PATH");
+                command.Arguments="--config-dir=\""+PlaybackProfile()+"\" --idle=no --no-terminal -- \""+Path.GetFullPath(v.FileName)+"\"";
+                var current=Process.Start(command);
+                playback=current;
+                current.Exited+=delegate{win.Dispatcher.BeginInvoke(new Action(delegate{
+                    if(playback==current)playback=null;
+                    current.Dispose();
+                }));};
+                current.EnableRaisingEvents=true;
             }else using(Process.Start(command)){}
             if(!db.ForgetPlay){v.LastOpen=DateTime.UtcNow.Ticks;Save();}
             Status((v.IsBook?"已请求打开书籍":"已用 "+Player.Name(player)+" 打开")+"  "+v.Series+" · "+v.DisplaySlot);

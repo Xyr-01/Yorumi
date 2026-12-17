@@ -12,4 +12,6 @@ Yorumi 通过独立进程调用下列未修改的 Windows x64 程序。原作者
 - [上游 5.3.1 发行页](https://github.com/qbittorrent/qBittorrent/releases/tag/release-5.3.1) · [对应源码压缩包](https://github.com/qbittorrent/qBittorrent/releases/download/release-5.3.1/qbittorrent-5.3.1.tar.xz) · [构建文件与依赖说明](https://github.com/qbittorrent/qBittorrent/tree/release-5.3.1)。
 - 二进制发行物采用 GPL 3 或更高版本，含 OpenSSL 例外。详见 `qBittorrent-COPYING.txt`、`qBittorrent-AUTHORS.txt` 和 `GPL-3.0.txt`。包内保留原版 `qbittorrent.exe` 和 `qt.conf`。
 
-两者的官方下载地址、归档及文件的 SHA-256 均在源码的 [PrepareTools.ps1](https://github.com/Xyr-01/Yorumi/blob/v4.4.0/PrepareTools.ps1) 中。7-Zip 仅在构建时用于提取文件。
+两者的官方下载地址、归档及文件的 SHA-256 均在源码的 [PrepareTools.ps1](https://github.com/Xyr-01/Yorumi/blob/v4.4.1/PrepareTools.ps1) 中。7-Zip 仅在构建时用于提取文件。
+
+内置版采用 [thumbfast](https://github.com/po5/thumbfast) 实现进度预览。随附脚本保留 MPL 2.0 声明，可查阅[对应源码](https://github.com/Xyr-01/Yorumi/blob/v4.4.1/src/profile/thumbfast.lua)。

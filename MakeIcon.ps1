@@ -1,4 +1,4 @@
-# Original Yorumi crescent and star, rendered at each Windows icon size.
+﻿# Original Yorumi crescent and star, rendered at each Windows icon size.
 Add-Type -AssemblyName PresentationFramework,PresentationCore,WindowsBase
 foreach ($variant in @('Jade','Rose')) {
 $frames = @()
@@ -39,4 +39,4 @@ try {
 } finally { $out.Dispose() }
 
 }
-Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'build\Rose.ico') -Destination (Join-Path $PSScriptRoot 'build\app.ico')
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'src\profile\Ruby.ico') -Destination (Join-Path $PSScriptRoot 'build\app.ico')

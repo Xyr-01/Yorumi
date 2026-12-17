@@ -4,9 +4,9 @@ using System.Reflection;
 
 [assembly: AssemblyTitle("Yorumi "+BuildInfo.Edition)]
 [assembly: AssemblyProduct("Yorumi")]
-[assembly: AssemblyDescription("番剧与轻小说管理 · 4.4.0")]
-[assembly: AssemblyVersion("4.4.0.0")]
-[assembly: AssemblyFileVersion("4.4.0.0")]
+[assembly: AssemblyDescription("番剧与轻小说管理 · 4.4.1")]
+[assembly: AssemblyVersion("4.4.1.0")]
+[assembly: AssemblyFileVersion("4.4.1.0")]
 [assembly: AssemblyInformationalVersion(BuildInfo.Version)]
 
 internal static class BuildInfo {
@@ -22,6 +22,6 @@ internal static class BuildInfo {
     internal static bool Bundled(string path,string bundled){
         return Full && !String.IsNullOrEmpty(path) && String.Equals(Path.GetFullPath(path),bundled,StringComparison.OrdinalIgnoreCase);
     }
-    internal const string Version="4.4.0";
+    internal const string Version="4.4.1";
     internal const string Client="Yorumi/"+Version;
 }

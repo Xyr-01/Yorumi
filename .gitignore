@@ -14,3 +14,7 @@
 !/HANDOFF.md
 !/PrepareTools.ps1
 !/THIRD_PARTY.md
+!/src/profile/
+!/src/profile/*.ico
+!/src/profile/*.conf
+!/src/profile/*.lua

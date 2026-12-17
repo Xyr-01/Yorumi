@@ -49,7 +49,7 @@ partial class App {
                 return new MemoryStream(data);
             }
         }catch(IOException){}catch(UnauthorizedAccessException){}catch(NotSupportedException){}catch(ArgumentException){}
-        return System.Reflection.Assembly.GetExecutingAssembly().GetManifestResourceStream(db.Murasame?"Jade.ico":"Rose.ico");
+        return System.Reflection.Assembly.GetExecutingAssembly().GetManifestResourceStream(db.UseMoonIcon?(db.Murasame?"Jade.ico":"Rose.ico"):(db.Murasame?"Murasame.ico":"Ruby.ico"));
     }
     System.Drawing.Icon NotificationIcon(){
         using(var stream=MarkStream())return new System.Drawing.Icon(stream,32,32);
@@ -68,12 +68,12 @@ partial class App {
     }
     int MarkIndex(){
         int offset=UI<ComboBox>("MarkChoice").Items.Count-2;
-        if(!db.UseMoonIcon && File.Exists(PersonalIcon(db.Murasame)))return db.Murasame && File.Exists(PersonalIcon(false))?1:0;
+        if(!db.UseMoonIcon)return db.Murasame?1:0;
         return offset+(db.Murasame?1:0);
     }
     void SetupMark(){
         var combo=UI<ComboBox>("MarkChoice");
-        for(int i=1;i>=0;i--)if(File.Exists(PersonalIcon(i==1)))
+        for(int i=1;i>=0;i--)
             combo.Items.Insert(0,new ComboBoxItem{Content=i==0?"露比":"丛雨",Tag=i});
         combo.SelectedIndex=MarkIndex();ApplyMark();
         combo.SelectionChanged+=delegate{

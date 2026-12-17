@@ -1,11 +1,11 @@
-# Yorumi 4.4.0
+# Yorumi 4.4.1
 
-**Windows x64 正式版**　·　[发布说明](https://github.com/Xyr-01/Yorumi/releases/tag/v4.4.0)　·　[历史版本](https://github.com/Xyr-01/Yorumi/releases)　·　[开发交接](https://github.com/Xyr-01/Yorumi/blob/v4.4.0/HANDOFF.md)
+**Windows x64 正式版**　·　[发布说明](https://github.com/Xyr-01/Yorumi/releases/tag/v4.4.1)　·　[历史版本](https://github.com/Xyr-01/Yorumi/releases)　·　[开发交接](https://github.com/Xyr-01/Yorumi/blob/v4.4.1/HANDOFF.md)
 
 | 选择一个 ZIP | 适合谁 |
 | --- | --- |
-| [便携版 Portable](https://github.com/Xyr-01/Yorumi/releases/download/v4.4.0/Yorumi-4.4.0-Portable-Windows-x64.zip) | 已经有常用播放器和 qBittorrent，想沿用原来的配置 |
-| [内置版 Full](https://github.com/Xyr-01/Yorumi/releases/download/v4.4.0/Yorumi-4.4.0-Full-Windows-x64.zip) | 希望解压后直接播放和管理下载，内含 mpv 和 qBittorrent，仍可换用外部程序 |
+| [便携版 Portable](https://github.com/Xyr-01/Yorumi/releases/download/v4.4.1/Yorumi-4.4.1-Portable-Windows-x64.zip) | 已经有常用播放器和 qBittorrent，想沿用原来的配置 |
+| [内置版 Full](https://github.com/Xyr-01/Yorumi/releases/download/v4.4.1/Yorumi-4.4.1-Full-Windows-x64.zip) | 希望解压后直接播放和管理下载，内含 mpv 和 qBittorrent，仍可换用外部程序 |
 
 完整解压到独立可写目录，启动 `Yorumi.exe`。适用于 Windows 11 x64 和 .NET Framework 4.8。升级前先退出并备份 `Data`，旧版无需删除。两个程序请分目录使用。
 
@@ -13,8 +13,8 @@
 
 - 打开「更多 → 设置」，按「界面与媒体库」「播放与下载」「搜索与来源」「软件更新」直接切换。查找设置会跨分类搜索，也可以输入站点名称。番剧和轻小说的来源分别显示已启用数量。
 - 两个版本都通过公开的 GitHub Releases 检查更新，无需登录或填写令牌。
-- 默认在启动时检查，每天最多一次，也可以关闭或手动检查。发现同类型的正式版后，点「更新并重启」。程序核对版本、文件清单和 GitHub 提供的 SHA-256，保留 `Data` 和用户文件。换版型请下载另一份 ZIP 单独解压。旧版首次升到 4.4.0 需手动解压。
-- 内置 mpv 使用原文件。空格播放或暂停，左右键跳转 5 秒，F11 切换全屏，Esc 退出全屏或播放器。底栏可选音轨和字幕。
+- 默认在启动时检查，每天最多一次，也可以关闭或手动检查。发现同类型的正式版后，点「更新并重启」。程序核对版本、文件清单和 GitHub 提供的 SHA-256，保留 `Data` 和用户文件。换版型请下载另一份 ZIP 单独解压。旧版首次升到 4.4.1 需手动解压。
+- 内置 mpv 使用无边框窗口，支持进度预览和续播。空格播放或暂停，左右键跳转 5 秒，F11 切换全屏，Esc 退出全屏或播放器。底栏可选音轨和字幕。
 - 内置下载器首次启用时需要本人确认 qBittorrent 提示。打开「下载 → 实时任务」查看进度，选中一条可以暂停或继续。后台程序独立运行，关闭主程序后仍可继续下载，可在托盘退出。切换外部客户端不会转移任务。内置配置在 `Data/Engine`，独立端口仅绑定本机，连接密码由当前 Windows 用户加密。换电脑时勿直接复用该目录，先在旧电脑处理好未完成的任务。
 
 ## 常用操作
@@ -43,7 +43,7 @@
 ## 开始使用
 
 - 将程序解压到独立的可写目录，双击 `Yorumi.exe`。可以拖入文件夹。媒体扫描只读取文件，不移动或改名。
-- 在左栏选择媒体库、季度番表、资源搜索、轻小说、追更清单或下载。点“⋯ 更多”可以检查追更、切换深浅模式或打开设置。在“设置 → 界面与媒体库”可以切换绯月和青月。自备的图标可放在 `Data/Icons/0.ico` 和 `Data/Icons/1.ico`，启动后可选。
+- 在左栏选择媒体库、季度番表、资源搜索、轻小说、追更清单或下载。点“⋯ 更多”可以检查追更、切换深浅模式或打开设置。在“设置 → 界面与媒体库”可以切换露比、丛雨、绯月和青月，默认露比。自备的图标可放在 `Data/Icons/0.ico` 和 `Data/Icons/1.ico`，启动后可选。
 - F11 切换无边框模式。可拖动顶部空白区域，双击最大化或还原。设置会保留。
 - 在季度番表、媒体库详情或搜索框的“⋯”中点“追番”或“想看”。再点一次取消。标记保存在本机，加入在追不会自动发起下载。
 - Ctrl+B 切换侧栏，Ctrl+F 查找当前页，Ctrl+K 打开资源搜索。窗口变窄时侧栏可临时展开。封面按视野加载。
@@ -53,7 +53,7 @@
 ## 本地播放和音轨
 
 - 在「更多 → 设置 → 播放与下载 → 选择播放器」选任意本机播放器的 `.exe`。内置版在没有有效自选路径时使用 mpv，可用「使用内置」切回。便携版会查找已安装的 PotPlayer 或程序旁的 `mpv/mpv.exe`。
-- 播放时传递原文件路径。勾选「mpv 优先日语音轨和中文字幕」后，mpv 会尝试日语音轨、中文字幕和同名外挂字幕。此选项默认关闭。字幕可按 `作品名.zh-Hans.srt` 和 `作品名.mkv` 命名。
+- 播放时传递原文件路径。勾选「mpv 优先日语音轨和中文字幕」后，mpv 会尝试日语音轨、中文字幕和同名外挂字幕。外部 mpv 的此选项默认关闭。内置版使用独立的 `Data/mpv` 配置，默认优先日语和简中字幕，Del 切换控制栏。字幕可按 `作品名.zh-Hans.srt` 和 `作品名.mkv` 命名。
 - 媒体库右侧只显示集数、画面和一个音频编码，例如「13 集　1080p HEVC 10bit · FLAC」。默认取文件名中的第一个编码。选中 MKV 后点「⋯ → 检查轨道」，摘要优先取日语音轨，否则取第一条。完整列表在「文件与轨道」里。
 - 番剧卡片按季和集统计。同一集的 BD 与 WEB 可以分别播放。剧场版不计入 TV 集数。《吹响吧！上低音号》里只有「正片 1」等编号的 MKV 会尝试核对文件内部标题，信息不足时可手动填写。
 
@@ -119,7 +119,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Release -Fu
 .\build\Tests.exe --render --frame
 ```
 
-两个 ZIP 位于 `releases/v4.4.0/`。内置版首次构建联网获取固定版本并逐项校验，来源与许可见 [第三方说明](https://github.com/Xyr-01/Yorumi/blob/v4.4.0/THIRD_PARTY.md)。只想本机验证时用 `-Next -Test`，测试输出和截图分别在 `build/` 和 `build/review/`。
+两个 ZIP 位于 `releases/v4.4.1/`。内置版首次构建联网获取固定版本并逐项校验，来源与许可见 [第三方说明](https://github.com/Xyr-01/Yorumi/blob/v4.4.1/THIRD_PARTY.md)。只想本机验证时用 `-Next -Test`，测试输出和截图分别在 `build/` 和 `build/review/`。
 
 - `--render` 包含动效、弹层、选季面板、封面队列和分页回归。使用隔离的测试库和模拟的慢响应，覆盖快速反向、无动画、窄窗口、长标题、切页、离线、取消、重试、选中项和滚动位置。
 - `--journey --books --weekly --pages --calendar --broadcast --focus --live --epub-links` 访问公开站点或本机缓存，可用性取决于网络。站点限流会按 Retry-After 暂停，无提示时默认暂停 5 分钟。
@@ -131,4 +131,4 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Release -Fu
 
 [源码与开发记录](https://github.com/Xyr-01/Yorumi/blob/main/HANDOFF.md) · [第三方组件、许可证与源码](https://github.com/Xyr-01/Yorumi/blob/main/THIRD_PARTY.md)
 
-应用图标由 `MakeIcon.ps1` 在构建时生成。公开压缩包不包含用户媒体库、个人图标或登录配置。
+默认头像为露比，可切换丛雨、绯月和青月。公开压缩包不包含个人媒体库、播放历史或登录配置。

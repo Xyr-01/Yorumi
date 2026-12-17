@@ -1,4 +1,4 @@
-param([switch]$Test, [switch]$Preview, [switch]$Local, [switch]$Package, [switch]$Next, [switch]$Release, [switch]$Full)
+﻿param([switch]$Test, [switch]$Preview, [switch]$Local, [switch]$Package, [switch]$Next, [switch]$Release, [switch]$Full)
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 if ($Release -and ($Preview -or $Local -or $Next)) { throw 'Use -Release on its own or with -Test.' }
@@ -11,6 +11,8 @@ $refs = @('/nologo','/codepage:65001','/optimize+','/platform:x64',"/r:$fw\WPF\P
 $refs += '/r:System.Web.Extensions.dll','/r:System.IO.Compression.dll','/r:System.Security.dll','/resource:src\Playback.xaml,Playback.xaml'
 if ($Full) { $refs += '/define:FULL' }
 & (Join-Path $PSScriptRoot 'MakeIcon.ps1')
+$refs += '/resource:src\profile\Ruby.ico,Ruby.ico','/resource:src\profile\Murasame.ico,Murasame.ico'
+if($Full){foreach($f in Get-ChildItem src\profile -File | Where-Object Extension -in '.lua','.conf'){$refs+="/resource:$($f.FullName),$($f.Name)"}}
 $refs += '/resource:build\Rose.ico,Rose.ico','/resource:build\Jade.ico,Jade.ico'
 & "$fw\csc.exe" @refs /target:winexe /win32icon:build\app.ico /out:build\Yorumi.exe src\*.cs
 if ($LASTEXITCODE) { throw 'Build failed' }
