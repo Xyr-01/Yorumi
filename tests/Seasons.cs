@@ -18,6 +18,7 @@ partial class Tests {
     }
     static void CalendarTests(){
         CalendarFilterTests();
+        if(Environment.GetCommandLineArgs().Contains("--render"))CalendarRecoveryTests();
         var season=AirQuarter.Fetch(2025,4,(url,json)=>{
             Assert(json.Contains("2025-10-01") && json.Contains("2026-01-01"),"autumn query ends exactly on next January");
             return url.EndsWith("offset=0")?
@@ -69,5 +70,39 @@ partial class Tests {
             Draw((FrameworkElement)test.win.Content,1490,910,"calendar"+y);
             Draw((FrameworkElement)test.win.Content,1000,620,"calendarSmall"+y);
         }
+    }
+    static void CalendarRecoveryTests(){
+        var app=Isolated();
+        app.db.OfflineCovers=app.db.OfflineHints=app.db.ReduceMotion=true;
+        var root=(FrameworkElement)app.win.Content;
+        var view=app.UI<StackPanel>("CalendarEmpty");
+        var retry=app.UI<Button>("CalendarRetry");
+        var grid=app.UI<ListBox>("SeasonGrid");
+        int calls=0;
+        app.calendarRequest=(url,body)=>{
+            if(Interlocked.Increment(ref calls)==1)throw new IOException("test offline");
+            return @"{""total"":1,""offset"":0,""data"":[{""id"":7,""type"":2,""date"":""2025-07-08"",""name_cn"":""星河"",""platform"":""TV""}]}";
+        };
+        try{
+            app.UI<ComboBox>("ThemeMode").SelectedIndex=2;
+            app.SelectQuarter(2025,3);app.UI<TabControl>("Tabs").SelectedIndex=App.CalendarPage;
+            WaitFor(()=>app.UI<Button>("SyncCalendar").IsEnabled,4);
+            Draw(root,1000,650,"calendar-unavailable");
+            Assert(calls==1 && retry.Visibility==Visibility.Visible && view.Visibility==Visibility.Visible,"unavailable quarter offers one in-place retry");
+            Press(app,"CalendarRetry");
+            WaitFor(()=>app.UI<Button>("SyncCalendar").IsEnabled,4);
+            Assert(calls==2 && grid.Items.Count==1 && view.Visibility==Visibility.Collapsed &&
+                app.UI<TextBlock>("Status").Text=="" && (string)app.UI<Button>("SyncCalendar").ToolTip=="刷新番表",
+                "retry restores the selected quarter without stale errors");
+            app.UI<TextBox>("SeasonQuery").Text=new string('夜',96);
+            Draw(root,1000,650,"calendar-filtered");
+            Assert(view.Visibility==Visibility.Visible && app.UI<Button>("ResetCalendar").Visibility==Visibility.Visible &&
+                retry.Visibility==Visibility.Collapsed,"filter mismatch offers a reset instead of a network retry");
+            Press(app,"ResetCalendar");
+            Assert(calls==2 && grid.Items.Count==1,"clearing an unmatched title uses the current cached quarter");
+            new AirQuarter{Year=2025,Quarter=2,Shows=new List<Airing>()}.Save(app.SeasonDir);
+            app.SelectQuarter(2025,2);
+            Assert(calls==2 && app.UI<Button>("CalendarToday").Visibility==Visibility.Visible,"an empty historical quarter offers a return to the current season");
+        }finally{app.win.Close();}
     }
 }

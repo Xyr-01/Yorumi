@@ -60,7 +60,7 @@ internal static partial class EpubSave {
     }
     public static string Name(EpubFile file){
         string name=new string((file.Series??"轻小说").Select(c=>Path.GetInvalidFileNameChars().Contains(c)?' ':c).Take(90).ToArray()).Trim(' ','.');
-        return (name==""?"轻小说":name)+" "+file.Label+".epub";
+        return (name==""?"轻小说":name)+" "+file.Label+(file.OpdsScript=="zh_TW"?" 繁体":"")+".epub";
     }
     static XDocument ReadXml(ZipArchiveEntry entry,bool navigation=false){
         if(entry==null || entry.Length>3000000)throw new InvalidDataException("缺少有效的 EPUB 目录文件。");
@@ -120,7 +120,11 @@ internal static partial class EpubSave {
             return contents;
         }finally{if(created)File.Delete(temp);}
     }
-    internal static void Download(EpubFile file,string dest,CancellationToken token,Action<long,long> progress){
+    internal static void Download(EpubFile file,string dest,CancellationToken token,Action<long,long> progress,Action<string> status=null){
+        if(file.OpdsId!=null){
+            OpdsTransfer.Download(file,dest,token,progress,status);
+            return;
+        }
         var uri=new Uri(file.Url);
         for(int hop=0;hop<2;hop++){
             token.ThrowIfCancellationRequested();
@@ -145,11 +149,11 @@ internal static partial class EpubSave {
 
 partial class App {
     CancellationTokenSource bookDownload;
-    internal void IndexBook(EpubFile file,string destination){
+    internal void IndexBook(EpubFile file,string destination,int? request=null){
         var found=files.FirstOrDefault(x=>String.Equals(x.FileName,destination,StringComparison.OrdinalIgnoreCase));
         if(found!=null)return;
         var v=new Video{IsBook=true,Series=file.Series,FileName=destination,Volume=file.Volume??"",Extra=file.IsCollection?"合集":null,
-            Version="EPUB",Check="EPUB 目录已校验",VolumeHints=file.IsCollection?file.Contents:null};
+            Version="EPUB",Check=file.OpdsId!=null?"EPUB 目录与正文已核对":"EPUB 目录已校验",VolumeHints=file.IsCollection?file.Contents:null};
         var visible=db.ApplyLibraryRules(new List<Video>{v}).Count!=0;
         if(visible)files.Add(v);
         foreach(var e in db.Items.Where(e=>e.Novel))e.Owned=Video.Summary(files,e);
@@ -158,64 +162,95 @@ partial class App {
         if(!visible)return;
         var shelf=Work.Build(files.Where(x=>x.IsBook && x.Key==v.Key)).Single();
         var previous=ShelfBook;
+        bool changed=request.HasValue && request.Value!=bookRequest;
         bool localShelf=ReferenceEquals(Shelf.ItemsSource,bookRows);
         var old=works.FirstOrDefault(w=>w.Novel && w.Rows[0].Key==v.Key);
         if(old!=null){shelf.Cover=old.Cover;works[works.IndexOf(old)]=shelf;}else works.Add(shelf);
         if(previous!=null && previous.Title==shelf.Title)shelf.Cover=previous.Cover;
         GatherSeries();
         if(HasBookFilters && String.IsNullOrWhiteSpace(Box("ShelfQuery").Text))ShowLocalBooks();
-        else if(previous!=null && previous.Title==shelf.Title){
+        else if(previous!=null && (previous.Title==shelf.Title || !changed && file.OpdsId!=null)){
+            bool same=previous.Title==shelf.Title;
             changingBook=true;
-            Shelf.ItemsSource=bookRows;Shelf.SelectedItem=shelf;Shelf.ScrollIntoView(shelf);
+            Shelf.ItemsSource=bookRows;Shelf.SelectedItem=shelf;
+            if(!onlineShelf)Shelf.ScrollIntoView(shelf);
+            if(!same){Box("ShelfQuery").Text=shelf.Title;Box("Catalog").Clear();}
             Text("ShelfCount").Text=bookRows.Count+" 部";
             changingBook=false;
             string requested=Box("ShelfNumber").Text;
-            ChooseShelf(shelf,file.IsCollection?requested:file.Volume,bookData,true);
-            if(file.IsCollection && !v.ListsVolume(requested))Volumes.SelectedItem=Volumes.Items.Cast<BookSlot>().FirstOrDefault(x=>x.Label!=null && x.Files.Contains(v));
+            ChooseShelf(shelf,changed || file.IsCollection?requested:file.Volume,same?bookData:null,true,changed);
+            if(!changed && file.IsCollection && !v.ListsVolume(requested))Volumes.SelectedItem=Volumes.Items.Cast<BookSlot>().FirstOrDefault(x=>x.Label!=null && x.Files.Contains(v));
         }else if(localShelf || previous==null && String.IsNullOrWhiteSpace(Box("ShelfQuery").Text)){
             changingBook=true;
             Shelf.ItemsSource=bookRows;Shelf.SelectedItem=previous??shelf;
-            Text("ShelfCount").Text=bookRows.Count+" 部";
-            Text("ShelfEmpty").Visibility=Visibility.Collapsed;
+            ShelfViewState(bookRows.Count,false);
             changingBook=false;
             if(previous==null)ChooseShelf(shelf,file.Volume,null,false);
         }
         if(!liveView)History();
     }
-    async void SaveBook(Hit hit){
-        if(bookDownload!=null){Status("有一本书正在保存，可在书架取消。");return;}
-        if(hit==null || hit.BookFile==null || hit.Sending)return;
-        var file=hit.BookFile;
+    internal Func<EpubFile,string> chooseBookPath {get;set;}
+    internal Action<EpubFile,string,CancellationToken,Action<long,long>,Action<string>> downloadBook=EpubSave.Download;
+    string BookDestination(EpubFile file){
+        var kind=file.IsCollection?"合集":file.Label;
+        var title=file.OpdsId==null?(file.IsCollection?"保存纯文字合集 · 未核实包含所选卷":"保存"+kind+" EPUB"):
+            "保存"+(file.OpdsScript=="zh_TW"?"繁体":"简体")+" EPUB · "+kind+" · "+file.Title+" · "+file.OpdsAuthor;
         var dialog=new SaveFileDialog{Filter="EPUB 电子书|*.epub",DefaultExt=".epub",AddExtension=true,OverwritePrompt=false,
-            FileName=EpubSave.Name(file),Title=file.IsCollection?"保存纯文字合集 · 未核实包含所选卷":"保存第 "+file.Volume+" 卷 EPUB"};
+            FileName=EpubSave.Name(file),Title=title};
         if(Directory.Exists(db.DownloadPath))dialog.InitialDirectory=db.DownloadPath;
+        return dialog.ShowDialog(win)==true?dialog.FileName:null;
+    }
+    async void SaveBook(Hit hit,bool bundle=false){
+        if(bookDownload!=null){Status("有一本书正在保存，可在书架取消。");return;}
+        if(hit==null || hit.BookFile==null || hit.Sending || hit.SendingBundle)return;
+        var traditional=UI<CheckBox>("OpdsTraditional");
+        int request=bookRequest;
+        var file=hit.HasOpds?hit.BookFile.SelectOpds(bundle,traditional.IsChecked==true):hit.BookFile;
+        if(db.Disabled.Contains(EpubIndex.Site)){Status("文库 EPUB 来源已关闭，可在设置中重新开启。");return;}
         try{
-            if(dialog.ShowDialog(win)!=true)return;
-            var dest=dialog.FileName;
+            var dest=(chooseBookPath??BookDestination)(file);
+            if(String.IsNullOrEmpty(dest))return;
             if(File.Exists(dest)){Status("已有同名文件，未覆盖。请换个文件名。");return;}
             var source=bookDownload=new CancellationTokenSource();
             var token=source.Token;
-            Btn("CancelEpub").Visibility=Visibility.Visible;
-            hit.Sending=true;hit.Notify();
+            UI<Border>("EpubProgress").Visibility=Visibility.Visible;
+            var meter=UI<ProgressBar>("EpubMeter");
+            meter.Value=0;Grid("BookResults").Tag="Busy";
+            traditional.IsEnabled=false;
+            if(bundle)hit.SendingBundle=true;else hit.Sending=true;
+            hit.Notify();
             string info="正在保存「"+file.Series+"」"+file.Label;
-            Status(info);var last=DateTime.MinValue;
-            await Task.Run(()=>EpubSave.Download(file,dest,token,(count,total)=>{
-                if((DateTime.UtcNow-last).TotalMilliseconds<180)return;last=DateTime.UtcNow;
+            Text("EpubStatus").Text=info;Status("");var last=DateTime.MinValue;
+            Action<string> update=message=>{
                 win.Dispatcher.BeginInvoke(new Action(()=>{
-                    if(bookDownload==source)Status(info+"  "+Hit.FormatBytes(count)+(total>0?" / "+Hit.FormatBytes(total):""));
+                    if(bookDownload==source && !closing)Text("EpubStatus").Text=message+"  ·  "+file.Series+" "+file.Label;
                 }));
-            }));
+            };
+            await Task.Run(()=>downloadBook(file,dest,token,(count,total)=>{
+                if((DateTime.UtcNow-last).TotalMilliseconds<180)return;last=DateTime.UtcNow;
+                if(total>0)win.Dispatcher.BeginInvoke(new Action(()=>{
+                    if(bookDownload!=source || closing)return;
+                    meter.Visibility=Visibility.Visible;meter.Value=Math.Min(100,100.0*count/total);
+                }));
+                update("下载中  "+Hit.FormatBytes(count)+(total>0?" / "+Hit.FormatBytes(total):""));
+            },update));
             if(closing)return;
-            hit.Sent=true;
+            if(bundle)hit.SentBundle=true;else hit.Sent=true;
             try{
-                IndexBook(file,dest);
-                Status("已保存并加入书架  "+dest+(file.IsCollection?(String.IsNullOrEmpty(file.Contents)?"  ·  请在阅读器中核对卷号。":"  ·  目录列出 "+file.Contents+" 卷，未核正文。"):""));
+                IndexBook(file,dest,request);
+                string images=file.MissingImages==0?"":"  ·  "+file.MissingImages+(file.IsCollection?" 张外链插图离线时可能无法显示":" 张插图未能嵌入");
+                Status("已保存"+(files.Any(v=>String.Equals(v.FileName,dest,StringComparison.OrdinalIgnoreCase))?"并加入书架":"（此书已在移除列表中）")+images+"  "+dest+
+                    (file.IsCollection && file.OpdsId==null?(String.IsNullOrEmpty(file.Contents)?"  ·  请在阅读器中核对卷号。":"  ·  目录列出 "+file.Contents+" 卷，未核正文。"):""));
             }catch(Exception ex){Status("文件已保存至 "+dest+"，加入书架失败。"+ex.Message);}
         }catch(Exception ex){
             if(!closing)Status(bookDownload!=null && bookDownload.IsCancellationRequested?"已取消下载。":"EPUB 未保存。"+ex.Message);
         }finally{
             if(bookDownload!=null){bookDownload.Dispose();bookDownload=null;}
-            hit.Sending=false;hit.Notify();Btn("CancelEpub").Visibility=Visibility.Collapsed;
+            hit.Sending=hit.SendingBundle=false;hit.Notify();
+            traditional.IsEnabled=true;
+            Grid("BookResults").Tag=null;
+            UI<ProgressBar>("EpubMeter").Visibility=Visibility.Collapsed;
+            UI<Border>("EpubProgress").Visibility=Visibility.Collapsed;
         }
     }
 }

@@ -101,7 +101,7 @@ partial class App {
     bool keyboardHints;
     void UpdateKeyOutline(bool keyboard){
         keyboardHints=keyboard;
-        win.Resources["KeyOutline"]=keyboard?win.Resources["AccentInk"]:Brushes.Transparent;
+        win.Resources["KeyOutline"]=keyboard?win.Resources["FocusRing"]:Brushes.Transparent;
     }
     void ConfigureButtons(){
         // WPF clamps the two axes of a corner independently. Derive a circular end from the laid out short edge.
@@ -122,6 +122,7 @@ partial class App {
         }),true);
     }
     static void SizeRoundButton(object sender,SizeChangedEventArgs args){
+        if(args.NewSize.Width<=0 || args.NewSize.Height<=0)return;
         var button=(Button)sender;
         if(button.Template==null)return;
         var edge=button.Template.FindName("Face",button) as Border;
@@ -131,7 +132,39 @@ partial class App {
         edge.CornerRadius=new CornerRadius(radius);
         highlight.CornerRadius=new CornerRadius(Math.Max(0,radius-edge.BorderThickness.Left));
     }
+    // Keep a near-fit heading on one line. For genuinely long CJK titles, use
+    // a balanced pair of lines instead of stranding the last word or punctuation.
+    void FitTitle(TextBlock label){
+        double width=label.ActualWidth;
+        if(width<80 || String.IsNullOrEmpty(label.Text))return;
+        double size=label.Name=="DetailTitle"?23:label.Name=="ShelfTitle"?19:
+            UI<Border>("Inspector").ActualHeight<560?19:26;
+        double right=0;
+        if(label.Text.Length<150 && !label.Text.Contains("\n")){
+            var font=new Typeface(label.FontFamily,label.FontStyle,label.FontWeight,label.FontStretch);
+            var line=new FormattedText(label.Text,System.Globalization.CultureInfo.GetCultureInfo("zh-CN"),
+                FlowDirection.LeftToRight,font,size,Brushes.Black,VisualTreeHelper.GetDpi(label).PixelsPerDip);
+            double length=line.Width;
+            if(length>width-1){
+                double fit=Math.Floor(size*(width-3)/length);
+                if(fit>=size-2)size=fit;
+                else if(length<width*1.65 && Regex.IsMatch(label.Text,@"[\u3040-\u30ff\u3400-\u9fff]"))
+                    right=Math.Max(0,Math.Floor(width-length*.5-size*1.6));
+            }
+        }
+        if(label.FontSize!=size)label.FontSize=size;
+        if(label.Padding.Right!=right)label.Padding=new Thickness(0,0,right,0);
+    }
+    void SetHeading(string name,string value){
+        var label=Text(name);
+        label.Text=value;label.ToolTip=value;
+        FitTitle(label);
+    }
     void ConfigureLook(){
+        foreach(var name in new[]{"DetailTitle","ShelfTitle","WorkTitle"}){
+            var heading=Text(name);
+            heading.SizeChanged+=delegate{FitTitle(heading);};
+        }
         ConfigureButtons();
         preferenceTimer.Tick+=delegate{FlushOptions();};
         win.Closing+=delegate{if(preferenceTimer.IsEnabled)FlushOptions();};
@@ -192,6 +225,7 @@ partial class App {
             Text("WorkTitle").FontSize=small?19:26;
             Text("WorkTitle").LineHeight=small?25:34;
             Text("WorkTitle").MaxHeight=small?50:68;
+            FitTitle(Text("WorkTitle"));
             Box("Summary").Height=small?50:76;
             UI<DockPanel>("WorkPane").Margin=new Thickness(18,small?9:16,18,small?1:8);
             UI<Expander>("MoreInfo").Padding=new Thickness(3,small?6:11,3,small?6:11);

@@ -74,6 +74,10 @@ partial class Tests {
         var args=Environment.GetCommandLineArgs();
         if(args.Contains("--render"))BookSourceLayout();
         ShelfSuggestionTests();
+        OpdsVolumeTests();
+        OpdsTransferTests();
+        OpdsCatalogTests();
+        if(args.Contains("--render"))OpdsShelfTests(false);
         EpubTests(args);
         var fallback=Bili.SavedPage(new Entry{Title="这里是终局停滞委员会。",Number="5",Novel=true});
         Assert(fallback!=null && !fallback.Eligible && !fallback.HasBookFile && !fallback.Passed && Bili.SavedPage(new Entry{Title="这里是终局停滞委员会。",Number="7"})==null,"saved catalog pages never substitute for files, alerts or other volumes");

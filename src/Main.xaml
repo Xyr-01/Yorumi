@@ -1,4 +1,4 @@
-<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="Yorumi   ·   4.4.0" Width="1550" Height="978" MinWidth="1000" MinHeight="650" WindowStartupLocation="CenterScreen" Background="{DynamicResource Page}" FontFamily="Arial, Microsoft YaHei UI, Noto Sans SC, Yu Gothic UI" FontSize="14" TextOptions.TextFormattingMode="Ideal" TextOptions.TextHintingMode="Fixed" SnapsToDevicePixels="True" Language="zh-CN" Foreground="{DynamicResource Ink}" UseLayoutRounding="True">
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="Yorumi" Width="1550" Height="978" MinWidth="1000" MinHeight="650" WindowStartupLocation="CenterScreen" Background="{DynamicResource Page}" FontFamily="Arial, Microsoft YaHei UI, Noto Sans SC, Yu Gothic UI" FontSize="14" TextOptions.TextFormattingMode="Ideal" TextOptions.TextHintingMode="Fixed" SnapsToDevicePixels="True" Language="zh-CN" Foreground="{DynamicResource Ink}" UseLayoutRounding="True">
 <Window.Resources>
  <CornerRadius x:Key="ControlRadius">12</CornerRadius>
  <CornerRadius x:Key="CoverRadius">15</CornerRadius>
@@ -190,6 +190,33 @@
     <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Face" Property="BorderBrush" Value="{DynamicResource KeyOutline}"/></Trigger>
    </ControlTemplate.Triggers>
   </ControlTemplate></Setter.Value></Setter>
+ </Style>
+ <!-- Empty views share one compact action group. Keep their text independent of the artwork width. -->
+ <Style x:Key="EmptyState" TargetType="StackPanel">
+  <Setter Property="HorizontalAlignment" Value="Center"/><Setter Property="VerticalAlignment" Value="Center"/>
+ </Style>
+ <Style x:Key="EmptyMark" TargetType="Border">
+  <Setter Property="HorizontalAlignment" Value="Center"/><Setter Property="Background" Value="{DynamicResource Blush}"/>
+  <Setter Property="Width" Value="60"/><Setter Property="Height" Value="60"/><Setter Property="CornerRadius" Value="30"/>
+  <Setter Property="TextElement.Foreground" Value="{DynamicResource AccentInk}"/><Setter Property="Margin" Value="0,0,0,16"/>
+ </Style>
+ <Style x:Key="EmptyTitle" TargetType="TextBlock">
+  <Setter Property="TextAlignment" Value="Center"/><Setter Property="TextWrapping" Value="NoWrap"/>
+  <Setter Property="FontWeight" Value="SemiBold"/><Setter Property="FontSize" Value="21"/>
+  <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+ </Style>
+ <Style x:Key="EmptyHint" TargetType="TextBlock">
+  <Setter Property="TextAlignment" Value="Center"/><Setter Property="TextWrapping" Value="NoWrap"/>
+  <Setter Property="Margin" Value="0,8,0,0"/><Setter Property="FontSize" Value="14"/>
+  <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
+ </Style>
+ <Style x:Key="EmptySecondary" TargetType="Button" BasedOn="{StaticResource RoundTool}">
+  <Setter Property="Height" Value="38"/><Setter Property="Padding" Value="18,0"/><Setter Property="Margin" Value="0"/>
+  <Setter Property="Background" Value="{DynamicResource Pill}"/><Setter Property="Foreground" Value="{DynamicResource PillText}"/>
+ </Style>
+ <Style x:Key="EmptyPrimary" TargetType="Button" BasedOn="{StaticResource EmptySecondary}">
+  <Setter Property="Background" Value="{DynamicResource Active}"/><Setter Property="Foreground" Value="White"/>
+  <Setter Property="FontWeight" Value="SemiBold"/>
  </Style>
  <Style x:Key="InlineClear" TargetType="Button" BasedOn="{StaticResource RoundTool}">
   <Setter Property="Content" Value="&#xE711;"/>
@@ -461,6 +488,38 @@
    </ControlTemplate.Triggers>
   </ControlTemplate></Setter.Value></Setter>
  </Style>
+ <PathGeometry x:Key="BookOutline" Figures="M14 8 Q8 4 2 6 L2 22 Q8 20 14 24 Q20 20 26 22 L26 6 Q20 4 14 8 V24 M21 6 V12 L23 10 25 12 V6"/>
+ <DataTemplate x:Key="LocalCover">
+  <Grid Width="170" Height="232">
+   <Path Data="M1 159 Q88 108 170 168 V210 Q170 232 152 232 H18 Q1 232 1 215 Z" Fill="#0CFFFFFF"/>
+   <Path Data="M1 198 Q73 122 170 146 V210 Q170 232 152 232 H18 Q1 232 1 215 Z" Fill="#10000000"/>
+   <Path Name="CoverMark" Margin="0,41,0,0" Stroke="#CCFFFFFF" StrokeThickness="1.55" StrokeLineJoin="Round"
+    Data="{StaticResource BookOutline}" Width="28" Height="28" HorizontalAlignment="Center" VerticalAlignment="Top"/>
+   <TextBlock Text="{Binding PosterTitle}" FontSize="19" LineHeight="27" MaxHeight="81" Width="136" TextWrapping="Wrap"
+    TextAlignment="Center" FontWeight="SemiBold" Foreground="#FAFFFFFF" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,8,0,0"/>
+   <Rectangle Width="26" Height="2" RadiusX="1" RadiusY="1" VerticalAlignment="Bottom" Margin="0,0,0,42" Fill="#61FFFFFF"/>
+  </Grid>
+  <DataTemplate.Triggers>
+   <DataTrigger Binding="{Binding Novel}" Value="False">
+    <Setter TargetName="CoverMark" Property="Data" Value="M5 5 H23 Q26 5 26 8 V21 Q26 24 23 24 H5 Q2 24 2 21 V8 Q2 5 5 5 M12 10 L19 14.5 12 19 Z"/>
+   </DataTrigger>
+  </DataTemplate.Triggers>
+ </DataTemplate>
+ <Style x:Key="CoverFallback" TargetType="Border">
+  <Setter Property="Background" Value="{Binding Shade}"/>
+  <Setter Property="CornerRadius" Value="{StaticResource CoverRadius}"/>
+  <Setter Property="Visibility" Value="Collapsed"/>
+  <Style.Triggers><DataTrigger Binding="{Binding Cover}" Value="{x:Null}"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers>
+ </Style>
+ <DataTemplate x:Key="CalendarPlaceholder">
+  <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+   <Grid Width="38" Height="34" Margin="0,0,0,12">
+    <Path Stroke="{DynamicResource Muted}" StrokeThickness="1.8" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+     Data="M7 3 H31 Q36 3 36 8 V26 Q36 31 31 31 H7 Q2 31 2 26 V8 Q2 3 7 3 Z M2 24 L12 14 22 24 28 18 36 26 M24 11 A2.7 2.7 0 1 1 23.99 11"/>
+   </Grid>
+   <TextBlock Text="{Binding CoverNote}" TextAlignment="Center" Foreground="{DynamicResource Muted}" FontSize="13"/>
+  </StackPanel>
+ </DataTemplate>
  <Style x:Key="CalendarButton" TargetType="Button">
   <Setter Property="Focusable" Value="False"/><Setter Property="Cursor" Value="Hand"/>
   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
@@ -599,8 +658,8 @@
       <StackPanel ToolTip="{Binding PosterTitle}">
        <Viewbox Stretch="Uniform" StretchDirection="Both">
         <Grid Width="170" Height="232" RenderTransformOrigin="0.5,0.5">
-         <Border CornerRadius="{StaticResource CoverRadius}" Background="{Binding Shade}">
-          <TextBlock Text="{Binding Initial}" FontSize="52" Foreground="#EDFFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+         <Border Style="{StaticResource CoverFallback}">
+          <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource LocalCover}"/>
          </Border>
          <Border CornerRadius="{StaticResource CoverRadius}" RenderOptions.BitmapScalingMode="HighQuality"><Border.Background><ImageBrush ImageSource="{Binding Cover}" Stretch="UniformToFill" AlignmentY="Top"/></Border.Background></Border>
          <Border CornerRadius="{StaticResource CoverRadius}" BorderBrush="{DynamicResource Outline}" BorderThickness="1" IsHitTestVisible="False"/>
@@ -714,7 +773,14 @@
       </DockPanel>
      </Grid>
     </Border>
-    <StackPanel Name="LibraryEmpty" Grid.ColumnSpan="3" HorizontalAlignment="Center" VerticalAlignment="Center">
+    <StackPanel Name="LibraryEmpty" Grid.ColumnSpan="3" Style="{StaticResource EmptyState}">
+       <Border>
+        <Border.Style><Style TargetType="Border" BasedOn="{StaticResource EmptyMark}">
+         <Style.Triggers><DataTrigger Binding="{Binding Visibility,ElementName=SeasonStrip}" Value="Visible"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers>
+        </Style></Border.Style>
+        <Path Width="28" Height="28" Stretch="Uniform" Stroke="{DynamicResource AccentInk}" StrokeThickness="1.8" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+          Data="M5 6 H19 Q22 6 22 9 V19 Q22 22 19 22 H5 Q2 22 2 19 V9 Q2 6 5 6 Z M6 2 H18 M10 11 L15 14 L10 17 Z"/>
+       </Border>
        <Viewbox Name="SeasonStrip" Width="556" Height="263" Visibility="Collapsed" Margin="0,0,0,17" RenderOptions.BitmapScalingMode="HighQuality">
         <ItemsControl Name="SeasonSamples" Width="550" Height="254">
          <ItemsControl.ItemsPanel><ItemsPanelTemplate><Canvas/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
@@ -730,12 +796,15 @@
          </DataTemplate></ItemsControl.ItemTemplate>
         </ItemsControl>
        </Viewbox>
-       <TextBlock Name="LibraryHint" FontSize="30" FontWeight="Medium" TextAlignment="Center"/>
-       <TextBlock Name="LibraryGuide" Text="拖入番剧或轻小说文件夹，原文件会留在原处。" TextAlignment="Center" FontSize="15" Margin="0,12,0,24" Foreground="{DynamicResource Muted}"/>
-       <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-        <Button Name="ImportFolder" Content="＋  添加文件夹" Style="{StaticResource RoundTool}" Background="{DynamicResource ActionFill}" Foreground="{DynamicResource ActionInk}" FontSize="15" Padding="23,11"/>
-        <Button Name="EmptyCalendar" Style="{StaticResource RoundTool}" Background="{DynamicResource Pill}" FontSize="15" Content="浏览季度番表" Margin="12,0,0,0" Padding="23,11" />
-        <Button Name="ResetLibrary" Content="清除筛选" Margin="0,16,0,0" Padding="24,11" Visibility="Collapsed"/>
+       <TextBlock Name="LibraryHint" Style="{StaticResource EmptyTitle}"/>
+       <TextBlock Name="LibraryGuide" Style="{StaticResource EmptyHint}"/>
+       <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,22,0,0">
+        <Button Name="ImportFolder" Content="添加文件夹" Style="{StaticResource EmptyPrimary}" ToolTip="也可以直接拖入番剧或轻小说文件夹"/>
+        <Button Name="ClearLibraryQuery" Content="清空搜索词" Style="{StaticResource EmptyPrimary}" Visibility="Collapsed"/>
+        <Button Name="IncludeExtras" Content="显示特典" Style="{StaticResource EmptyPrimary}" Visibility="Collapsed"/>
+        <Button Name="ResetLibrary" Content="清除筛选" Style="{StaticResource EmptyPrimary}" Visibility="Collapsed"/>
+        <Button Name="EmptyCalendar" Content="浏览季度番表" Style="{StaticResource EmptySecondary}" Margin="10,0,0,0"/>
+        <Button Name="LookupLibraryQuery" Content="去资源搜索" Style="{StaticResource EmptySecondary}" Margin="10,0,0,0" Visibility="Collapsed" ToolTip="带上搜索词，确认后再搜索"/>
        </StackPanel>
       </StackPanel>
    </Grid>
@@ -809,11 +878,11 @@
      <ListBox Name="SeasonGrid" ItemContainerStyle="{StaticResource Poster}" Background="Transparent" ScrollViewer.CanContentScroll="False" ScrollViewer.VerticalScrollBarVisibility="Auto" Tag="185">
       <ListBox.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ListBox.ItemsPanel>
       <ListBox.ItemTemplate><DataTemplate>
-       <Button Style="{StaticResource CalendarButton}" AutomationProperties.Name="{Binding Title}"><StackPanel ToolTip="{Binding Hint}" ToolTipService.InitialShowDelay="650" ToolTipService.BetweenShowDelay="70">
+       <Button Style="{StaticResource CalendarButton}" AutomationProperties.Name="{Binding Title}"><StackPanel ToolTip="{Binding Hint}" ToolTipService.IsEnabled="{DynamicResource CalendarTips}" ToolTipService.InitialShowDelay="650" ToolTipService.BetweenShowDelay="70">
         <Viewbox>
          <Grid Width="170" Height="232" RenderTransformOrigin="0.5,0.5">
           <Border CornerRadius="{StaticResource CoverRadius}" Background="{DynamicResource Placeholder}">
-           <TextBlock Text="{Binding Initial}" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" HorizontalAlignment="Center" FontSize="40"/>
+           <TextBlock Text="{Binding PosterNote}" VerticalAlignment="Center" HorizontalAlignment="Center" Foreground="{DynamicResource Muted}" FontSize="13"/>
           </Border>
           <Border Tag="CalendarArt" CornerRadius="{StaticResource CoverRadius}" RenderOptions.BitmapScalingMode="HighQuality"><Border.Background><ImageBrush ImageSource="{Binding Cover}" Stretch="UniformToFill" AlignmentY="Top"/></Border.Background></Border>
          <Border CornerRadius="{StaticResource CoverRadius}" BorderBrush="{DynamicResource Outline}" BorderThickness="1" IsHitTestVisible="False"/>
@@ -825,7 +894,7 @@
            </Style.Triggers>
           </Style></Border.Style>
          </Border>
-          <Border HorizontalAlignment="Right" VerticalAlignment="Top" Background="#E31B1C24" CornerRadius="11" Margin="9" Padding="8,4" ToolTip="{Binding ScoreHint}">
+          <Border HorizontalAlignment="Right" VerticalAlignment="Top" Background="#E31B1C24" CornerRadius="11" Margin="9" Padding="8,4" ToolTip="{Binding ScoreHint}" ToolTipService.IsEnabled="{DynamicResource CalendarTips}">
           <Border.Style><Style TargetType="Border"><Style.Triggers>
            <DataTrigger Binding="{Binding ScoreText}" Value=""><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
           </Style.Triggers></Style></Border.Style>
@@ -845,9 +914,17 @@
        </StackPanel></Button>
       </DataTemplate></ListBox.ItemTemplate>
      </ListBox>
-     <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-      <TextBlock Name="CalendarHint" FontSize="17" HorizontalAlignment="Center" Foreground="{DynamicResource Muted}"/>
-      <Button Name="ResetCalendar" Content="清除筛选" Style="{StaticResource RoundTool}" Background="{DynamicResource Field}" Padding="20,9" Margin="0,16,0,0" HorizontalAlignment="Center" Visibility="Collapsed" ToolTip="保留当前季度，清空搜索词、放送日与标签"/>
+     <StackPanel Name="CalendarEmpty" Style="{StaticResource EmptyState}" Visibility="Collapsed">
+      <Border Style="{StaticResource EmptyMark}">
+       <Path Width="28" Height="28" Stretch="Uniform" Stroke="{DynamicResource AccentInk}" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Data="M3 7 Q3 4 6 4 H16 Q19 4 19 7 V16 Q19 19 16 19 H6 Q3 19 3 16 Z M7 2 V6 M15 2 V6 M3 9 H19 M7 13 H8 M11 13 H12 M7 16 H8"/>
+      </Border>
+      <TextBlock Name="CalendarHint" Style="{StaticResource EmptyTitle}"/>
+      <TextBlock Name="CalendarDetail" Style="{StaticResource EmptyHint}"/>
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+       <Button Name="ResetCalendar" Content="清除筛选" Style="{StaticResource EmptyPrimary}" Margin="0,22,0,0" Visibility="Collapsed" ToolTip="保留当前季度，清空搜索词、放送日与标签"/>
+       <Button Name="CalendarRetry" Content="重新加载" Style="{StaticResource EmptyPrimary}" Margin="0,22,0,0" Visibility="Collapsed"/>
+       <Button Name="CalendarToday" Content="回到本季" Style="{StaticResource EmptyPrimary}" Margin="0,22,0,0" Visibility="Collapsed"/>
+      </StackPanel>
      </StackPanel>
     </Grid>
    </DockPanel>
@@ -879,12 +956,12 @@
       <Grid Margin="6,5,5,5">
        <Grid.ColumnDefinitions>
         <ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/>
-        <ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/>
+        <ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/>
        </Grid.ColumnDefinitions>
        <Path Width="22" Height="22" Stroke="{DynamicResource Muted}" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" VerticalAlignment="Center" Margin="15,0,3,0" Data="M16.6 9.6 A7 7 0 1 1 2.6 9.6 A7 7 0 1 1 16.6 9.6 M14.65 14.65 L19.7 19.7"/>
        <Grid Grid.Column="1">
         <TextBox Name="TitleBox" MaxLength="200" Background="Transparent" BorderThickness="0" Margin="0" FontSize="16" Padding="10,4" AutomationProperties.Name="作品名"/>
-        <TextBlock Name="QueryHint" Text="搜索番剧名、日文名或别名" Margin="10,0" FontSize="16" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" IsHitTestVisible="False"/>
+        <TextBlock Name="QueryHint" Text="输入番剧名、轻小说名或别名" Margin="10,0" FontSize="16" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" IsHitTestVisible="False"/>
         <Popup Name="SuggestPopup" Placement="Bottom" PlacementTarget="{Binding ElementName=QueryBar}" VerticalOffset="8" AllowsTransparency="True" StaysOpen="True" Focusable="False">
          <Border Width="{Binding ActualWidth,ElementName=QueryBar}" CornerRadius="{StaticResource FlyoutRadius}" Background="{DynamicResource Card}" BorderBrush="{DynamicResource Edge}" BorderThickness="1" Padding="6">
           <DockPanel>
@@ -935,7 +1012,7 @@
          </Button>
         </Grid>
        </Border>
-       <Button Name="MoreSearch" Grid.Column="4" Style="{StaticResource RoundTool}" Height="38" Width="38" Margin="4,0,7,0" ToolTip="搜索选项、等 BD 和来源状态" AutomationProperties.Name="更多搜索选项">
+       <Button Name="MoreSearch" Grid.Column="4" Style="{StaticResource RoundTool}" Height="38" Width="38" Margin="1,0,5,0" ToolTip="搜索选项、等 BD 和来源状态" AutomationProperties.Name="更多搜索选项">
         <Grid>
          <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE712;" FontSize="17" VerticalAlignment="Center"/>
          <Ellipse Width="6" Height="6" Fill="{DynamicResource AccentInk}" Margin="0,-3,-3,0" VerticalAlignment="Top" HorizontalAlignment="Right">
@@ -945,7 +1022,21 @@
          </Ellipse>
         </Grid>
        </Button>
-       <Button Grid.Column="5" Name="Search" Content="搜索" FontWeight="Medium" FontSize="15" Padding="30,0">
+       <Button Grid.Column="5" Name="FromNovels" AutomationProperties.Name="轻小说下载" AutomationProperties.AcceleratorKey="Ctrl+Enter" ToolTip="查找轻小说   Ctrl+Enter   ·   留空打开书架">
+        <Button.Style><Style TargetType="Button" BasedOn="{StaticResource RoundTool}">
+         <Setter Property="Padding" Value="10,0"/><Setter Property="Margin" Value="0,0,7,0"/>
+         <Setter Property="Background" Value="{DynamicResource Blush}"/><Setter Property="Foreground" Value="{DynamicResource AccentInk}"/>
+         <Style.Triggers><DataTrigger Binding="{Binding Visibility,ElementName=Search}" Value="Collapsed">
+          <Setter Property="Background" Value="{DynamicResource ActionFill}"/><Setter Property="Foreground" Value="{DynamicResource ActionInk}"/>
+          <Setter Property="Margin" Value="0"/><Setter Property="Padding" Value="19,0"/>
+         </DataTrigger></Style.Triggers>
+        </Style></Button.Style>
+        <StackPanel Orientation="Horizontal">
+         <Path Width="17" Height="17" Stretch="Uniform" Margin="0,0,7,0" Stroke="{Binding Foreground,RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.5" StrokeLineJoin="Round" Data="M11 5 Q6 1.8 2 4 V18 Q6 15.9 11 19.15 Q16 15.9 20 18 V4 Q16 1.8 11 5 V19"/>
+         <TextBlock Text="轻小说下载" FontSize="14" VerticalAlignment="Center"/>
+        </StackPanel>
+       </Button>
+       <Button Grid.Column="6" Name="Search" Content="搜番剧" ToolTip="搜索番剧   Enter" FontWeight="Medium" FontSize="15" Padding="17,0">
         <Button.Style><Style TargetType="Button" BasedOn="{StaticResource RoundTool}">
          <Setter Property="Background" Value="{DynamicResource ActionFill}"/><Setter Property="Foreground" Value="{DynamicResource ActionInk}"/>
          <Style.Triggers><DataTrigger Binding="{Binding Visibility,ElementName=ResultPanel}" Value="Visible">
@@ -988,19 +1079,31 @@
        <Style.Triggers><DataTrigger Binding="{Binding HasItems,ElementName=SearchPicks}" Value="False"><Setter Property="HorizontalAlignment" Value="Center"/></DataTrigger></Style.Triggers>
       </Style></Grid.Style>
       <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-      <Button Name="FromCalendar" Style="{StaticResource RoundTool}" Padding="10,6" ToolTip="打开季度番表" AutomationProperties.Name="打开季度番表">
+      <Button Name="FromCalendar" Padding="12,7" ToolTip="打开季度番表" AutomationProperties.Name="打开季度番表">
+       <Button.Style><Style TargetType="Button" BasedOn="{StaticResource RoundTool}">
+        <Setter Property="FontSize" Value="20"/><Setter Property="FontWeight" Value="Medium"/>
+        <Style.Triggers><DataTrigger Binding="{Binding HasItems,ElementName=SearchPicks}" Value="False">
+         <Setter Property="FontSize" Value="15"/><Setter Property="FontWeight" Value="Normal"/>
+        </DataTrigger></Style.Triggers>
+       </Style></Button.Style>
        <StackPanel Orientation="Horizontal">
-        <TextBlock Name="DiscoveryLabel" Text="季度番表" FontSize="21" FontWeight="Medium" Foreground="{DynamicResource Ink}"/>
-        <Path Stroke="{DynamicResource Muted}" StrokeThickness="1.6" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M0,0 L5,5 0,10" VerticalAlignment="Center" Margin="10,2,0,0"/>
+        <Path Width="17" Height="17" Stretch="Uniform" Margin="0,0,9,0" Stroke="{DynamicResource Muted}" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Data="M3 7 Q3 4 6 4 H16 Q19 4 19 7 V16 Q19 19 16 19 H6 Q3 19 3 16 Z M7 2 V6 M15 2 V6 M3 9 H19 M7 13 H8 M11 13 H12 M7 16 H8"/>
+        <TextBlock Name="DiscoveryLabel" Text="季度番表" VerticalAlignment="Center"/>
+        <Path Stroke="{DynamicResource Muted}" StrokeThickness="1.5" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M0,0 L4,4 0,8" VerticalAlignment="Center" Margin="9,1,0,0"/>
        </StackPanel>
       </Button>
       <Button Grid.Column="2" Name="RefreshPicks" Style="{StaticResource RoundTool}" Visibility="Collapsed" Foreground="{DynamicResource Muted}" Padding="12,7" ToolTip="换一组本季新番">
        <StackPanel Orientation="Horizontal"><Path Stroke="{DynamicResource Muted}" StrokeThickness="1.45" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" VerticalAlignment="Center" Data="M1.8 7.3 A6.2 6.2 0 0 1 13.6 5.1 M13.6 1.3 V5.4 H9.5 M14.2 8.7 A6.2 6.2 0 0 1 2.4 10.9 M2.4 14.7 V10.6 H6.5" Width="16" Height="16" Margin="0,0,7,0"/><TextBlock Text="换一组"/></StackPanel>
       </Button>
-      <Button Grid.Column="2" Name="FromLibrary" Content="回到媒体库" Margin="20,0,0,0" Padding="14,7">
+      <Button Grid.Column="2" Name="FromLibrary" Margin="14,0,0,0" FontSize="15" Padding="12,7" AutomationProperties.Name="打开媒体库">
        <Button.Style><Style TargetType="Button" BasedOn="{StaticResource RoundTool}">
         <Style.Triggers><DataTrigger Binding="{Binding HasItems,ElementName=SearchPicks}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers>
        </Style></Button.Style>
+       <StackPanel Orientation="Horizontal">
+        <Path Width="17" Height="17" Stretch="Uniform" Margin="0,0,9,0" Stroke="{DynamicResource Muted}" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Data="M5 2 H17 M2 8 Q2 5 5 5 H17 Q20 5 20 8 V16 Q20 19 17 19 H5 Q2 19 2 16 Z M9 9 L14 12 9 15 Z"/>
+        <TextBlock Text="媒体库" VerticalAlignment="Center"/>
+        <Path Stroke="{DynamicResource Muted}" StrokeThickness="1.5" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M0,0 L4,4 0,8" VerticalAlignment="Center" Margin="9,1,0,0"/>
+       </StackPanel>
       </Button>
      </Grid>
      <ItemsControl Name="SearchPicks">
@@ -1180,7 +1283,14 @@
       </DataGridTemplateColumn>
      </DataGrid.Columns>
     </DataGrid>
-    <TextBlock Name="NoHits" FontSize="15" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" TextAlignment="Center" VerticalAlignment="Center" Margin="18,38,18,0" Text="正在搜索…"/>
+    <StackPanel Name="ResultEmpty" Style="{StaticResource EmptyState}" Visibility="Collapsed">
+     <Border Style="{StaticResource EmptyMark}">
+      <Path Width="28" Height="28" Stretch="Uniform" Stroke="{DynamicResource AccentInk}" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M16.6 9.6 A7 7 0 1 1 2.6 9.6 A7 7 0 1 1 16.6 9.6 M14.65 14.65 L19.7 19.7"/>
+     </Border>
+     <TextBlock Name="NoHits" Style="{StaticResource EmptyTitle}"/>
+     <TextBlock Name="NoHitsHint" Style="{StaticResource EmptyHint}"/>
+     <Button Name="RecoverSearch" Style="{StaticResource EmptyPrimary}" HorizontalAlignment="Center" Margin="0,22,0,0" Visibility="Collapsed"/>
+    </StackPanel>
     <GridSplitter Name="ResizeInfo" Grid.Row="1" Height="9" VerticalAlignment="Center" HorizontalAlignment="Stretch" ResizeDirection="Rows" ToolTip="拖动调整预览高度">
      <GridSplitter.Template><ControlTemplate TargetType="GridSplitter">
       <Grid Background="Transparent"><Border Height="3" Width="40" CornerRadius="2" Background="{DynamicResource Edge}" VerticalAlignment="Center" HorizontalAlignment="Center"/></Grid>
@@ -1301,34 +1411,35 @@
   </TabItem>
   <TabItem Tag="M11 5 Q6 1.8 2 4 V18 Q6 15.9 11 19.15 Q16 15.9 20 18 V4 Q16 1.8 11 5 V19" Header="轻小说">
    <DockPanel>
-    <DockPanel DockPanel.Dock="Top" Margin="4,0,0,16">
-     <TextBlock Text="我的书架" FontWeight="Medium" FontSize="24" VerticalAlignment="Center" Foreground="{DynamicResource Ink}"/>
-     <TextBlock Name="ShelfCount" Margin="11,3,22,0" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" FontSize="13"/>
-     <Button Name="ShelfAdd" Style="{StaticResource RoundTool}" Background="{DynamicResource Pill}" Padding="18,7" Content="＋  添加文件夹" DockPanel.Dock="Right" Margin="14,0,0,0"/>
+    <DockPanel DockPanel.Dock="Top" Name="ShelfHeader" Margin="4,0,0,16" Height="46">
+     <TextBlock Name="ShelfHeading" Text="我的书架" FontWeight="SemiBold" FontSize="24" Margin="0,0,22,0" VerticalAlignment="Center" Foreground="{DynamicResource Ink}"/>
+     <TextBlock Name="ShelfCount" Margin="-11,3,22,0" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" FontSize="13"/>
+     <Button Name="ShelfAdd" Style="{StaticResource EmptySecondary}" Content="＋  添加文件夹" DockPanel.Dock="Right" Margin="14,0,0,0" ToolTip="将电脑上的电子书添加到书架"/>
      <Button Name="ShelfFacets" DockPanel.Dock="Right" Style="{StaticResource RoundTool}" Margin="8,0,0,0" Padding="13,0" MinHeight="38" AutomationProperties.Name="筛选轻小说">
      <StackPanel Orientation="Horizontal" VerticalAlignment="Center"><Path Width="16" Height="14" Stretch="Fill" Data="M1 2 H17 M4 8 H14 M7 14 H11" Stroke="{DynamicResource Body}" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
       <TextBlock Name="ShelfFacetCaption" Text="筛选" VerticalAlignment="Center" Margin="7,0,0,0"/>
      </StackPanel>
     </Button>
-     <Button Name="ShelfLocal" Style="{StaticResource RoundTool}" Padding="14,7" Content="返回书架" DockPanel.Dock="Right" Margin="0" Visibility="Collapsed"/>
+     <Button Name="ShelfLocal" Style="{StaticResource EmptySecondary}" Content="返回书架" DockPanel.Dock="Right" Margin="0" Visibility="Collapsed" ToolTip="返回上次浏览的位置   Esc"/>
+     <Border Name="ShelfBarSlot">
      <Border Name="ShelfBar" CornerRadius="23" Background="{DynamicResource QueryFill}" MaxWidth="680" Margin="0,0,12,0" Height="46">
       <Border.Style><Style TargetType="Border" BasedOn="{StaticResource FindBar}">
        <Setter Property="BorderBrush" Value="{DynamicResource QueryEdge}"/>
        <Style.Triggers><Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter Property="BorderBrush" Value="{DynamicResource QueryFocus}"/></Trigger></Style.Triggers>
       </Style></Border.Style>
       <DockPanel>
-       <Button DockPanel.Dock="Right" Name="FindBook" Style="{StaticResource RoundTool}" Background="{DynamicResource ActionFill}" Foreground="{DynamicResource ActionInk}" Content="查找" Padding="25,0" Margin="4"/>
+       <Button DockPanel.Dock="Right" Name="FindBook" Style="{StaticResource RoundTool}" Background="{DynamicResource ActionFill}" Foreground="{DynamicResource ActionInk}" Content="找书下载" Padding="17,0" Margin="4" ToolTip="先查找书目，再选择下载本卷或合集"/>
        <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" Margin="4,1,6,1">
         <Border Width="1" Background="{DynamicResource Line}" Margin="3,11,10,11"/>
         <TextBlock Text="第" FontSize="15" VerticalAlignment="Center" Foreground="{DynamicResource Body}"/>
-        <TextBox Name="ShelfNumber" Text="1" MaxLength="7" AutomationProperties.Name="小说卷号" Padding="2,0" TextAlignment="Center" Background="Transparent" BorderThickness="0" Margin="0,2" MinWidth="22" MaxWidth="67" FontSize="15"/>
+        <TextBox Name="ShelfNumber" Text="1" MaxLength="7" AutomationProperties.Name="小说卷号" Padding="2,0" TextAlignment="Center" Background="Transparent" BorderThickness="0" Margin="0,2" MinWidth="25" MaxWidth="72" FontSize="15" ToolTip="可输入小数卷号，例如 8.5"/>
         <TextBlock Text="卷" FontSize="15" VerticalAlignment="Center" Foreground="{DynamicResource Body}"/>
        </StackPanel>
        <TextBlock Text="&#xE721;" FontFamily="Segoe MDL2 Assets" VerticalAlignment="Center" Margin="16,0,0,0" Foreground="{DynamicResource Muted}"/>
        <Button Name="ShelfReset" DockPanel.Dock="Right" Style="{StaticResource InlineClear}" Tag="{Binding ElementName=ShelfQuery}" ToolTip="清空书名" AutomationProperties.Name="清空书名"/>
        <Grid>
-        <TextBox Name="ShelfQuery" Margin="0" BorderThickness="0" Background="Transparent" FontSize="16" MaxLength="160" AutomationProperties.Name="轻小说书名"/>
-        <TextBlock Name="ShelfPlaceholder" FontSize="16" Text="搜索书名或卷号" VerticalAlignment="Center" Margin="10,0" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Muted}" IsHitTestVisible="False"/>
+        <TextBox Name="ShelfQuery" Margin="0" BorderThickness="0" Background="Transparent" FontSize="16" MaxLength="160" AutomationProperties.Name="轻小说书名或作者" ToolTip="支持书名、作者或别名，可连同卷号一起输入   Ctrl+F"/>
+        <TextBlock Name="ShelfPlaceholder" FontSize="16" Text="输入书名或作者" VerticalAlignment="Center" Margin="10,0" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Muted}" IsHitTestVisible="False"/>
        <Popup Name="ShelfHints" Placement="Bottom" PlacementTarget="{Binding ElementName=ShelfBar}" VerticalOffset="5" AllowsTransparency="True" StaysOpen="True" Focusable="False">
         <Border Width="{Binding ActualWidth,ElementName=ShelfBar}" CornerRadius="{StaticResource FlyoutRadius}" Background="{DynamicResource Card}" BorderBrush="{DynamicResource Edge}" BorderThickness="1" Padding="6">
          <DockPanel>
@@ -1353,7 +1464,17 @@
        </Grid>
       </DockPanel>
      </Border>
+     </Border>
     </DockPanel>
+    <Border Name="EpubProgress" DockPanel.Dock="Bottom" Visibility="Collapsed" Background="{DynamicResource Card}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="13" Margin="0,10,0,0" Padding="15,8">
+     <DockPanel>
+      <Button Name="CancelEpub" DockPanel.Dock="Right" Content="取消下载" Padding="12,6" Margin="12,0,0,0" FontSize="13"/>
+      <StackPanel VerticalAlignment="Center">
+       <TextBlock Name="EpubStatus" FontSize="13" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip="{Binding Text,RelativeSource={RelativeSource Self}}"/>
+       <ProgressBar Name="EpubMeter" Height="4" Margin="0,7,0,0" Background="{DynamicResource Line}" Foreground="{DynamicResource AccentInk}" BorderThickness="0" Visibility="Collapsed" AutomationProperties.Name="电子书下载进度"/>
+      </StackPanel>
+     </DockPanel>
+    </Border>
     <Grid Name="ShelfBody">
      <Grid.ColumnDefinitions><ColumnDefinition Width="*" MinWidth="315"/><ColumnDefinition Width="12"/><ColumnDefinition Width="0.53*" MinWidth="480" MaxWidth="650"/></Grid.ColumnDefinitions>
     <ListBox Name="Shelf" Margin="-3,0,0,0" ItemContainerStyle="{StaticResource Poster}" Background="Transparent" ScrollViewer.CanContentScroll="False" ScrollViewer.VerticalScrollBarVisibility="Auto" Tag="180">
@@ -1362,8 +1483,8 @@
       <StackPanel ToolTip="{Binding Title}">
        <Viewbox Stretch="Uniform" StretchDirection="Both">
         <Grid Width="170" Height="243" RenderTransformOrigin="0.5,0.5">
-         <Border CornerRadius="{StaticResource CoverRadius}" Background="{Binding Shade}">
-          <TextBlock Text="{Binding Initial}" FontSize="52" Foreground="#EDFFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+         <Border Style="{StaticResource CoverFallback}">
+          <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource LocalCover}"/>
          </Border>
          <Border CornerRadius="{StaticResource CoverRadius}" RenderOptions.BitmapScalingMode="HighQuality"><Border.Background><ImageBrush ImageSource="{Binding Cover}" Stretch="UniformToFill" AlignmentY="Top"/></Border.Background></Border>
          <Border CornerRadius="{StaticResource CoverRadius}" BorderBrush="{DynamicResource Outline}" BorderThickness="1" IsHitTestVisible="False"/>
@@ -1386,27 +1507,44 @@
      </DataTemplate></ListBox.ItemTemplate>
     </ListBox>
 
-     <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-      <TextBlock Name="ShelfEmpty" HorizontalAlignment="Center" FontSize="16" Foreground="{DynamicResource Muted}"/>
-      <Button Name="ResetShelfFilters" HorizontalAlignment="Center" Visibility="Collapsed" Margin="0,12,0,0" Style="{StaticResource RoundTool}" Padding="16,9" Content="清除筛选"/>
+     <StackPanel Name="ShelfBlank" Grid.ColumnSpan="3" Style="{StaticResource EmptyState}" Margin="0,0,0,60" Visibility="{Binding Visibility,ElementName=ShelfEmpty}">
+      <Border Style="{StaticResource EmptyMark}">
+       <Grid Width="30" Height="30">
+        <Path Data="M15,9 Q9,4 2,6 L2,24 Q9,22 15,26 Q21,22 28,24 L28,6 Q21,4 15,9 L15,26" Stroke="{DynamicResource AccentInk}" StrokeLineJoin="Round" StrokeThickness="1.8"/>
+        <Path Data="M20,6 L20,16 L22.5,14 L25,16 L25,5 Q22,5 20,6 Z" Fill="{DynamicResource AccentInk}"/>
+       </Grid>
+      </Border>
+      <TextBlock Name="ShelfEmpty" Style="{StaticResource EmptyTitle}" FontSize="23"/>
+      <TextBlock Name="ShelfHelp" Style="{StaticResource EmptyHint}"/>
+      <Border Name="ShelfWelcomeSlot" Width="642" Margin="0,24,0,0" Visibility="Collapsed"/>
+      <StackPanel Name="ShelfExamples" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,15,0,0" Visibility="Collapsed">
+       <TextBlock Text="试试" VerticalAlignment="Center" Margin="0,0,6,0" FontSize="13" Foreground="{DynamicResource Muted}"/>
+       <Button Name="BookSampleOne" Style="{StaticResource RoundTool}" Padding="12,6" FontSize="13" Content="败犬女主太多了" ToolTip="查找《败犬女主太多了》"/>
+       <Button Name="BookSampleTwo" Style="{StaticResource RoundTool}" Padding="12,6" FontSize="13" Content="药屋少女的呢喃" ToolTip="查找《药屋少女的呢喃》"/>
+       <Button Name="BookSampleThree" Style="{StaticResource RoundTool}" Padding="12,6" FontSize="13" Content="刀剑神域" ToolTip="查找《刀剑神域》"/>
+      </StackPanel>
+      <StackPanel Name="ShelfEmptyActions" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,22,0,0">
+       <Button Name="ShelfSearchOnline" Style="{StaticResource EmptyPrimary}" Content="在线找书" Visibility="Collapsed"/>
+       <Button Name="ResetShelfFilters" Style="{StaticResource EmptySecondary}" Content="清除筛选" Visibility="Collapsed"/>
+      </StackPanel>
      </StackPanel>
-     <GridSplitter Grid.Column="1" Width="10" HorizontalAlignment="Stretch" Background="Transparent"/>
+     <GridSplitter Name="ShelfDivider" Grid.Column="1" Width="10" HorizontalAlignment="Stretch" Background="Transparent"/>
      <Border Name="BookInspector" Grid.Column="2" Background="{DynamicResource Card}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="{StaticResource SurfaceRadius}" Padding="18,15">
       <DockPanel>
-       <DockPanel DockPanel.Dock="Top" Margin="0,0,0,13">
+       <DockPanel Name="BookSummary" DockPanel.Dock="Top" Margin="0,0,0,13">
         <Border Name="BookHero" Width="93" Height="132" CornerRadius="{StaticResource CoverRadius}" Background="{Binding SelectedItem.Shade,ElementName=Shelf}">
         <Grid>
-         <TextBlock Name="BookInitial" Text="{Binding SelectedItem.Initial,ElementName=Shelf}" Foreground="#EDFFFFFF" FontSize="29" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+         <Path Data="{StaticResource BookOutline}" Stroke="#E6FFFFFF" StrokeThickness="1.6" StrokeLineJoin="Round" Width="28" Height="28" VerticalAlignment="Center" HorizontalAlignment="Center"/>
          <Border CornerRadius="{StaticResource CoverRadius}" RenderOptions.BitmapScalingMode="HighQuality"><Border.Background><ImageBrush ImageSource="{Binding SelectedItem.Cover,ElementName=Shelf}" Stretch="UniformToFill" AlignmentY="Top"/></Border.Background></Border>
         </Grid>
        </Border>
+        <Border DockPanel.Dock="Right" Name="BookOnlineButtons" Margin="16,0,0,0" VerticalAlignment="Center"/>
         <StackPanel VerticalAlignment="Center" Margin="18,0,0,0">
-         <TextBlock Name="ShelfTitle" FontWeight="Medium" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="52" FontSize="18" Foreground="{DynamicResource Ink}"/>
+         <TextBlock Name="ShelfTitle" FontWeight="SemiBold" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" LineHeight="26" MaxHeight="52" FontSize="19" Foreground="{DynamicResource Ink}"/>
          <TextBlock Name="ShelfNative" FontSize="12" Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis" Margin="0,3,0,0"/>
          <TextBlock Name="BookOwned" TextTrimming="CharacterEllipsis" FontSize="13" Foreground="{DynamicResource Muted}" Margin="0,5,0,7"/>
          <WrapPanel>
           <Button Name="BookDetails" Content="书目" Padding="10,5" FontSize="12"/>
-          <Button Name="CancelEpub" Content="取消下载" Padding="10,5" FontSize="12" Visibility="Collapsed"/>
           <Button Name="ShelfCover" Content="换封面" Padding="10,5" FontSize="12"/>
           <Button Name="EditBook" Content="编辑" Padding="10,5" FontSize="12" ToolTip="编辑本卷或整套轻小说"/>
           <Button Name="RemoveBook" Content="移除" Padding="10,5" FontSize="12" ToolTip="从书架移除，保留本地文件"/>
@@ -1421,12 +1559,16 @@
           <StackPanel Orientation="Horizontal" ToolTip="{Binding Tip}"><Ellipse Visibility="{Binding Owned}" Fill="{Binding Dot}" Width="6" Height="6" Margin="0,0,5,0"/><TextBlock Text="{Binding Chip}" FontWeight="Medium" MaxWidth="220" TextTrimming="CharacterEllipsis"/></StackPanel>
          </DataTemplate></ListBox.ItemTemplate>
         </ListBox>
-        <WrapPanel Grid.Row="1" Margin="0,10,0,11">
-         <ComboBox Name="BookFormat" MinWidth="82" MaxWidth="212" Margin="0,0,6,0" FontSize="13"/>
-         <Button Name="OpenBook" Content="打开" Padding="12,8" Style="{StaticResource Accent}"/>
-         <Button Name="FindEdition" Content="查本卷" Padding="11,8"/>
-         <Button Name="TrackBook" Content="＋ 订阅本卷" Padding="10,8" Margin="0"/>
-        </WrapPanel>
+        <Border Name="BookLocalButtons" Grid.Row="1" Margin="0,10,0,11">
+        <DockPanel Name="BookCommands" LastChildFill="False" Height="36">
+         <Button Name="OpenBook" Content="打开" Padding="12,0" Style="{StaticResource Accent}"/>
+         <Button Name="FindEdition" Content="找书下载" Background="{DynamicResource Blush}" Foreground="{DynamicResource AccentInk}" Padding="11,0" ToolTip="查看本卷和合集的下载选项"/>
+         <Button Name="TrackBook" Content="＋ 订阅本卷" Padding="10,0" Margin="0"/>
+         <ComboBox Name="BookFormat" MinWidth="70" MaxWidth="212" Margin="8,0,0,0" FontSize="13" AutomationProperties.Name="打开文件的格式" ToolTip="{Binding SelectedItem,RelativeSource={RelativeSource Self}}">
+          <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" TextTrimming="CharacterEllipsis" MaxWidth="438" ToolTip="{Binding}"/></DataTemplate></ComboBox.ItemTemplate>
+         </ComboBox>
+        </DockPanel>
+        </Border>
         <DockPanel Name="BookLower" Grid.Row="2" ClipToBounds="True">
          <Expander Name="BookOptions" DockPanel.Dock="Bottom" Margin="0,10,0,0" Padding="5,6" BorderThickness="0">
           <Expander.Header><DockPanel><TextBlock Name="BookSignals" DockPanel.Dock="Right" FontSize="12" FontWeight="Normal" Foreground="{DynamicResource Muted}"/><TextBlock Text="来源和目录"/></DockPanel></Expander.Header>
@@ -1444,15 +1586,22 @@
           </StackPanel></ScrollViewer>
          </Expander>
          <DockPanel Name="ShelfOffers" ClipToBounds="True">
-          <DockPanel Name="BookAccess" DockPanel.Dock="Top" Visibility="Collapsed" Margin="2,0,1,8">
+          <DockPanel Name="BookAccess" DockPanel.Dock="Top" Visibility="Collapsed" Margin="2,0,1,8" MinHeight="22">
+           <Button Name="BookSourceSetup" DockPanel.Dock="Right" Style="{StaticResource RoundTool}" Padding="9,3" FontSize="13" Content="选择来源" Foreground="{DynamicResource AccentInk}" Visibility="Collapsed"/>
            <CheckBox Name="BookBundles" Content="合集与网盘" DockPanel.Dock="Right" Visibility="Collapsed" VerticalAlignment="Center" Margin="8,0,0,0" FontSize="13" ToolTip="合集和分享目录未核实包含当前卷，打开后请核对卷号。"/>
+           <CheckBox Name="OpdsTraditional" Content="繁体版" DockPanel.Dock="Right" Visibility="Collapsed" VerticalAlignment="Center" Margin="8,0,0,0" FontSize="13" ToolTip="文库 OPDS 默认下载简体版。勾选后下载繁体版。"/>
            <TextBlock Name="BookAvailability" VerticalAlignment="Center" FontSize="13" Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text,RelativeSource={RelativeSource Self}}"/>
           </DockPanel>
           <Grid>
-          <DataGrid Name="BookResults" RowHeight="47" ColumnHeaderHeight="32" FontSize="13">
+          <DataGrid Name="BookResults" RowHeight="52" ColumnHeaderHeight="32" FontSize="13" CanUserReorderColumns="False" CanUserResizeColumns="False" CanUserSortColumns="False" AutomationProperties.Name="轻小说查找结果" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
            <DataGrid.Columns>
-            <DataGridTemplateColumn Header="版本" Width="1.3*"><DataGridTemplateColumn.CellTemplate><DataTemplate>
-             <TextBlock Text="{Binding Spec}" ToolTip="{Binding Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+            <DataGridTemplateColumn Header="书名 / 版本" Width="1.65*"><DataGridTemplateColumn.CellTemplate><DataTemplate>
+             <StackPanel VerticalAlignment="Center" ToolTip="{Binding Title}">
+              <TextBlock Text="{Binding Spec}" TextTrimming="CharacterEllipsis" FontSize="14"/>
+              <TextBlock Text="{Binding BookCredit}" TextTrimming="CharacterEllipsis" FontSize="12" Margin="0,2,0,0" Foreground="{DynamicResource Muted}">
+               <TextBlock.Style><Style TargetType="TextBlock"><Style.Triggers><DataTrigger Binding="{Binding HasOpds}" Value="False"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers></Style></TextBlock.Style>
+              </TextBlock>
+             </StackPanel>
             </DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
             <DataGridTemplateColumn Header="来源" Width="1*"><DataGridTemplateColumn.CellTemplate><DataTemplate>
              <TextBlock Text="{Binding Source}" ToolTip="{Binding Description}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
@@ -1461,16 +1610,32 @@
              <TextBlock Text="{Binding Episode}" ToolTip="{Binding Episode}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
             </DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
             <DataGridTemplateColumn Header="操作" Width="96"><DataGridTemplateColumn.CellTemplate><DataTemplate>
-             <Button Content="{Binding ActionLabel}" FontSize="13" ToolTip="{Binding Reason}" Padding="3,6" Margin="0,0,2,0">
-            <Button.Style><Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}"><Style.Triggers>
-             <DataTrigger Binding="{Binding HasBookShare}" Value="True"><Setter Property="Background" Value="{DynamicResource Blush}"/><Setter Property="Foreground" Value="{DynamicResource AccentInk}"/></DataTrigger>
-                 <DataTrigger Binding="{Binding HasBookFile}" Value="True"><Setter Property="Background" Value="{DynamicResource Active}"/><Setter Property="Foreground" Value="White"/></DataTrigger>
-            </Style.Triggers></Style></Button.Style>
-           </Button>
+             <UniformGrid VerticalAlignment="Center" Rows="1">
+             <Button Content="{Binding ActionLabel}" FontSize="13" Height="33" ToolTip="{Binding Reason}" Padding="4,0" Margin="0,0,3,0">
+              <Button.Style><Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}"><Style.Triggers>
+               <DataTrigger Binding="{Binding HasBookShare}" Value="True"><Setter Property="Background" Value="{DynamicResource Blush}"/><Setter Property="Foreground" Value="{DynamicResource AccentInk}"/></DataTrigger>
+               <DataTrigger Binding="{Binding HasBookFile}" Value="True"><Setter Property="Background" Value="{DynamicResource Active}"/><Setter Property="Foreground" Value="White"/></DataTrigger>
+               <MultiDataTrigger><MultiDataTrigger.Conditions>
+                <Condition Binding="{Binding HasBookFile}" Value="True"/><Condition Binding="{Binding Tag,RelativeSource={RelativeSource AncestorType=DataGrid}}" Value="Busy"/>
+               </MultiDataTrigger.Conditions><Setter Property="IsEnabled" Value="False"/></MultiDataTrigger>
+              </Style.Triggers></Style></Button.Style>
+             </Button>
+             <Button Tag="OpdsBundle" Content="{Binding BundleAction}" ToolTip="保存整本 EPUB，合集不计作已拥有单卷" Padding="4,0" Margin="3,0,0,0" Height="33" FontSize="13">
+              <Button.Style><Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+               <Setter Property="Visibility" Value="Collapsed"/>
+               <Style.Triggers><DataTrigger Binding="{Binding HasOpds}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
+                <DataTrigger Binding="{Binding Tag,RelativeSource={RelativeSource AncestorType=DataGrid}}" Value="Busy"><Setter Property="IsEnabled" Value="False"/></DataTrigger>
+               </Style.Triggers>
+              </Style></Button.Style>
+             </Button>
+             </UniformGrid>
             </DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
            </DataGrid.Columns>
           </DataGrid>
-          <TextBlock Name="BookSignalHint" Text="输入卷号，查看可用版本" TextWrapping="Wrap" TextAlignment="Center" Foreground="{DynamicResource Muted}" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,6,0,0"/>
+          <StackPanel Name="BookFeedback" Style="{StaticResource EmptyState}" Visibility="{Binding Visibility,ElementName=BookSignalHint}">
+           <TextBlock Name="BookSignalHint" Text="输入卷号，查看可用版本" TextAlignment="Center" Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text,RelativeSource={RelativeSource Self}}"/>
+           <Button Name="BookRecover" Style="{StaticResource EmptySecondary}" HorizontalAlignment="Center" Height="34" Visibility="Collapsed" Margin="0,12,0,0"/>
+          </StackPanel>
           </Grid>
          </DockPanel>
         </DockPanel>
@@ -1480,45 +1645,95 @@
     </Grid>
    </DockPanel>
   </TabItem>
-  <TabItem Tag="M6 18H16Q20 18 18.5 15L17 12V9A6 6 0 0 0 5 9V12L3.5 15Q2 18 6 18ZM10 20H12M11 2V3" Header="追更清单"><Border Style="{StaticResource Paper}"><DockPanel>
-   <DockPanel DockPanel.Dock="Top" Margin="0,0,0,18"><Button Name="AddWatch" Content="＋  新增订阅" DockPanel.Dock="Right" Style="{StaticResource Accent}" Margin="0"/><Button Name="WatchFacets" DockPanel.Dock="Right" Style="{StaticResource RoundTool}" Margin="0,0,12,0" Padding="13,0" MinHeight="38" AutomationProperties.Name="筛选追更清单">
+  <TabItem Tag="M6 18H16Q20 18 18.5 15L17 12V9A6 6 0 0 0 5 9V12L3.5 15Q2 18 6 18ZM10 20H12M11 2V3" Header="追更清单"><Grid>
+   <Border>
+    <Border.Style><Style TargetType="Border" BasedOn="{StaticResource Paper}"><Style.Triggers>
+      <DataTrigger Binding="{Binding Visibility,ElementName=Empty}" Value="Visible"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+    </Style.Triggers></Style></Border.Style>
+    <DockPanel>
+   <DockPanel DockPanel.Dock="Top" Margin="0,0,0,18"><Button Name="AddWatch" Content="＋  新增订阅" DockPanel.Dock="Right" Style="{StaticResource EmptyPrimary}"/><Button Name="WatchFacets" DockPanel.Dock="Right" Style="{StaticResource RoundTool}" Margin="0,0,12,0" Padding="13,0" MinHeight="38" AutomationProperties.Name="筛选追更清单">
      <StackPanel Orientation="Horizontal" VerticalAlignment="Center"><Path Width="16" Height="14" Stretch="Fill" Data="M1 2 H17 M4 8 H14 M7 14 H11" Stroke="{DynamicResource Body}" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
       <TextBlock Name="WatchFacetCaption" Text="筛选" VerticalAlignment="Center" Margin="7,0,0,0"/>
      </StackPanel>
     </Button>
-    <TextBlock DockPanel.Dock="Right" Name="AutoState" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" Margin="10,0,24,0"/><TextBlock DockPanel.Dock="Left" Text="追更清单" Style="{StaticResource Headline}" Margin="0"/><TextBlock Name="Counter" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Muted}" Margin="20,5,0,0" VerticalAlignment="Center"/></DockPanel>
-   <WrapPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,12,0,0"><Button Name="Load" Content="编辑订阅"/><Button Name="Find" Content="搜索选中项"/><Button Name="Notice" Content="上次发现"/><Button Name="ResolveFollow" Content="核对任务" ToolTip="核对尚未确认的任务，也可连接 qBittorrent Web UI 自动核对"/><Button Name="PauseFollow" Content="暂停 WEB"/><Button Name="StopFollow" Content="停止追番"/><Button Name="Remove" Content="移出清单" Background="{DynamicResource Blush}" Foreground="{DynamicResource Danger}"/></WrapPanel>
-   <Grid><StackPanel Name="Empty" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,30,0,0">
-    <Viewbox Width="112" Height="80" Margin="0,0,0,12"><Canvas Width="132" Height="90">
-     <Ellipse Width="119" Height="8" Fill="{DynamicResource Pick}" Canvas.Top="78" Canvas.Left="6"/>
-     <Path Data="M23 29 L68 29 Q72 29 72 33 L72 77 L23 77 Z" Fill="{DynamicResource Pick}" Stroke="{DynamicResource Positive}" StrokeThickness="2"/>
-     <Path Data="M30 29 V77 M38 35 H64 V54 H38 Z M41 60 H61 M41 66 H52" Stroke="{DynamicResource Positive}" StrokeThickness="2"/>
-     <Path Data="M77 12 H95 V77 H77 Z M98 26 L113 23 L123 74 L108 77 Z" Stroke="{DynamicResource Positive}" StrokeThickness="2" Fill="{DynamicResource Field}"/>
-     <Path Data="M78 21 H94 M78 26 H94 M78 67 H94 M101 36 L114 33 M107 67 L120 64" Stroke="{DynamicResource Positive}" StrokeThickness="2"/>
-     <Path Data="M48 39 L55 44 L48 49 Z" Fill="{DynamicResource Positive}"/>
-    </Canvas></Viewbox>
-    <TextBlock Text="还没有追更的作品" HorizontalAlignment="Center" FontSize="17" FontWeight="Medium"/>
-    <TextBlock Text="点击「新增订阅」搜索作品，或在媒体库选择一季加入等 BD。" Margin="0,7,0,0" Foreground="{DynamicResource Muted}" HorizontalAlignment="Center"/>
+    <Button Name="CheckWatch" DockPanel.Dock="Right" Style="{StaticResource RoundTool}" Content="检查全部" Padding="12,0" Margin="0,0,4,0"
+        IsEnabled="{Binding IsEnabled,ElementName=Update}" ToolTip="检查所有订阅，按已启用的 WEB 追番规则处理更新"/>
+    <TextBlock DockPanel.Dock="Right" Name="AutoState" FontSize="13" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" Margin="10,0,8,0"/>
+    <TextBlock DockPanel.Dock="Left" Text="追更清单" Style="{StaticResource Headline}" Margin="0"/>
+    <TextBlock Name="Counter" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text,RelativeSource={RelativeSource Self}}" Foreground="{DynamicResource Muted}" Margin="16,3,0,0" VerticalAlignment="Center"/>
+   </DockPanel>
+   <Grid DockPanel.Dock="Bottom" Margin="0,12,0,0" MinHeight="36">
+    <Grid.Style><Style TargetType="Grid"><Style.Triggers>
+     <DataTrigger Binding="{Binding HasItems,ElementName=List}" Value="False"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+    </Style.Triggers></Style></Grid.Style>
+    <TextBlock VerticalAlignment="Center" Foreground="{DynamicResource Muted}" Text="选中作品后可编辑订阅，按 Enter 搜索更新">
+     <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers>
+      <DataTrigger Binding="{Binding SelectedItem,ElementName=List}" Value="{x:Null}"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
+     </Style.Triggers></Style></TextBlock.Style>
+    </TextBlock>
+    <DockPanel Name="WatchActions">
+     <DockPanel.Style><Style TargetType="DockPanel"><Style.Triggers>
+      <DataTrigger Binding="{Binding SelectedItem,ElementName=List}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+     </Style.Triggers></Style></DockPanel.Style>
+     <Button Name="Remove" Content="移出清单" DockPanel.Dock="Right" Style="{StaticResource Quiet}" Foreground="{DynamicResource Danger}" Margin="10,0,0,0"/>
+     <WrapPanel Orientation="Horizontal">
+      <Button Name="Find" Content="搜索更新" ToolTip="搜索选中作品的资源   Enter"/>
+      <Button Name="Load" Content="编辑订阅"/>
+      <Button Name="Notice" Content="上次发现" ToolTip="打开上次发现的资源页面">
+       <Button.Style><Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}"><Style.Triggers>
+        <Trigger Property="IsEnabled" Value="False"><Setter Property="Visibility" Value="Collapsed"/></Trigger>
+       </Style.Triggers></Style></Button.Style>
+      </Button>
+      <Button Name="ResolveFollow" Content="核对任务" ToolTip="核对尚未确认的任务，也可连接 qBittorrent Web UI 自动核对"/>
+      <Button Name="PauseFollow" Content="暂停 WEB"/><Button Name="StopFollow" Content="停止追番"/>
+     </WrapPanel>
+    </DockPanel>
+   </Grid>
+   <Grid>
+    <StackPanel Name="WatchNoMatches" Visibility="Collapsed" Style="{StaticResource EmptyState}">
+     <TextBlock Text="没有匹配的订阅" Style="{StaticResource EmptyTitle}"/>
+     <TextBlock Text="更改筛选条件，或查看全部订阅" Style="{StaticResource EmptyHint}"/>
+     <Button Name="ClearWatchFilter" Content="清除筛选" Margin="0,22,0,0" HorizontalAlignment="Center" Style="{StaticResource EmptyPrimary}"/>
+    </StackPanel>
+    <DataGrid Name="List" Background="Transparent" RowHeight="61" AutomationProperties.Name="追更作品">
+     <DataGrid.Style><Style TargetType="DataGrid" BasedOn="{StaticResource {x:Type DataGrid}}"><Style.Triggers>
+      <Trigger Property="HasItems" Value="False"><Setter Property="Visibility" Value="Collapsed"/></Trigger>
+     </Style.Triggers></Style></DataGrid.Style>
+     <DataGrid.Columns>
+      <DataGridTextColumn Header="作品" Binding="{Binding DisplayTitle}" Width="2.5*" ElementStyle="{StaticResource TableText}"/>
+      <DataGridTextColumn Header="季 / 卷" Binding="{Binding Label}" Width="100" ElementStyle="{StaticResource TableText}"/>
+      <DataGridTextColumn Header="追更目标" Binding="{Binding Want}" Width="145" ElementStyle="{StaticResource TableText}"/>
+      <DataGridTextColumn Header="库存 / WEB 进度" Binding="{Binding Progress}" Width="2*" ElementStyle="{StaticResource TableText}"/>
+      <DataGridTextColumn Header="最近检查" Binding="{Binding News}" Width="2*" ElementStyle="{StaticResource TableText}"/>
+     </DataGrid.Columns>
+    </DataGrid>
+   </Grid>
+   </DockPanel>
+   </Border>
+   <StackPanel Name="Empty" Style="{StaticResource EmptyState}">
+    <Border Style="{StaticResource EmptyMark}">
+     <Path Width="28" Height="28" Stretch="Uniform" Stroke="{DynamicResource AccentInk}" StrokeThickness="1.8" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+       Data="M6 18 H18 Q21 18 19 15 L18 12 V9 A6 6 0 0 0 6 9 V12 L5 15 Q3 18 6 18 Z M10 21 Q12 23 14 21 M12 2 V3"/>
+    </Border>
+    <TextBlock Text="还没有追更的作品" Style="{StaticResource EmptyTitle}"/>
+    <TextBlock Text="按季订阅番剧，或在书架订阅下一卷" Style="{StaticResource EmptyHint}"/>
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,22,0,0">
+     <Button Name="WatchAnime" Content="订阅番剧" Style="{StaticResource EmptyPrimary}"/>
+     <Button Name="WatchNovel" Content="订阅轻小说" Style="{StaticResource EmptySecondary}" Margin="10,0,0,0"/>
+    </StackPanel>
    </StackPanel>
-   <StackPanel Name="WatchNoMatches" Panel.ZIndex="1" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center">
-    <TextBlock Text="没有匹配的订阅" FontSize="17" HorizontalAlignment="Center"/>
-    <Button Name="ClearWatchFilter" Content="清除筛选" Margin="0,14,0,0" Padding="22,9" Style="{StaticResource RoundTool}"/>
-   </StackPanel>
-   <DataGrid Name="List" Background="Transparent" RowHeight="61"><DataGrid.Columns>
-    <DataGridTextColumn Header="作品" Binding="{Binding DisplayTitle}" Width="2*"/><DataGridTextColumn Header="季 / 卷" Binding="{Binding Label}" Width="100"/><DataGridTextColumn Header="追更目标" Binding="{Binding Want}" Width="160"/><DataGridTextColumn Header="库存 / WEB 进度" Binding="{Binding Progress}" Width="2*"/><DataGridTextColumn Header="最近检查" Binding="{Binding News}" Width="2*"/>
-   </DataGrid.Columns></DataGrid></Grid>
-  </DockPanel></Border></TabItem>
+  </Grid></TabItem>
   <TabItem Tag="M11 2V14M6 9L11 14L16 9M3 15V17Q3 19 5 19H17Q19 19 19 17V15" Header="下载">
-   <DockPanel MaxWidth="1480">
+   <DockPanel Name="TransferBody" MaxWidth="1480">
     <DockPanel DockPanel.Dock="Top" Margin="0,0,0,18">
-     <Button DockPanel.Dock="Right" Name="NewDownload" Content="＋  找资源" Style="{StaticResource RoundTool}" Background="{DynamicResource ActionFill}" Foreground="{DynamicResource ActionInk}" Padding="18,8" Margin="12,0,0,0"/>
+     <Button DockPanel.Dock="Right" Name="NewDownload" Content="＋  找资源" Style="{StaticResource EmptyPrimary}" Margin="12,0,0,0"/>
      <Button DockPanel.Dock="Right" Name="StartQB" Content="打开 qBittorrent" Style="{StaticResource Quiet}" Padding="13,8" Margin="5,0,0,0"/>
      <Button DockPanel.Dock="Right" Name="RefreshQB" Content="实时任务" Style="{StaticResource Quiet}" ToolTip="从本机 Web UI 刷新实时任务"/>
      <TextBlock Style="{StaticResource Headline}" Text="下载管理" Margin="0"/>
     </DockPanel>
     <Expander Name="TransferOptions" DockPanel.Dock="Top" Margin="0,0,0,12" Padding="16,12">
      <Expander.Header>
-      <DockPanel><TextBlock Text="下载设置" FontSize="15" FontWeight="Medium"/><TextBlock Name="DestinationHint" Margin="24,0,0,0" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Muted}" VerticalAlignment="Center"/></DockPanel>
+      <DockPanel><TextBlock Text="下载设置" FontSize="15" FontWeight="Medium"/><TextBlock Name="DestinationHint" Margin="24,0,0,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text,RelativeSource={RelativeSource Self}}" Foreground="{DynamicResource Muted}" VerticalAlignment="Center"/></DockPanel>
      </Expander.Header>
      <StackPanel>
       <DockPanel Margin="0,0,0,10">
@@ -1529,7 +1744,7 @@
        </ComboBox>
        <TextBlock Text="手动下载方式" VerticalAlignment="Center"/>
       </DockPanel>
-      <DockPanel><Button DockPanel.Dock="Right" Name="BrowseQB" Content="选择程序" Margin="12,0,0,0"/><Button Name="UseBuiltinQB" DockPanel.Dock="Right" Visibility="Collapsed" Content="使用内置" Style="{StaticResource Quiet}"/><TextBlock Name="QBPath" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/></DockPanel>
+      <DockPanel><Button DockPanel.Dock="Right" Name="BrowseQB" Content="选择程序" Margin="12,0,0,0"/><Button Name="UseBuiltinQB" DockPanel.Dock="Right" Visibility="Collapsed" Content="使用内置" Style="{StaticResource Quiet}"/><TextBlock Name="QBPath" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text,RelativeSource={RelativeSource Self}}" VerticalAlignment="Center"/></DockPanel>
       <DockPanel Margin="0,10,0,0"><Button Name="PickDest" Content="更改目录" DockPanel.Dock="Right" Margin="12,0,0,0"/><TextBlock Text="下载位置" VerticalAlignment="Center" Margin="0,0,10,0"/><TextBox Name="Destination" Margin="0" IsReadOnly="True"/></DockPanel>
       <TextBlock Text="批量下载和追番使用 qBittorrent。按番名和季号归档，确认下载完成后自动入库。" Margin="0,12,0,0" TextWrapping="Wrap" FontSize="13" Foreground="{DynamicResource Muted}"/>
      </StackPanel>
@@ -1537,26 +1752,30 @@
     <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
      <Expander Name="WebOptions" Header="连接本机 Web UI" Margin="0" Padding="16,12">
       <WrapPanel>
-       <TextBlock Text="127.0.0.1  端口" VerticalAlignment="Center"/><TextBox Name="Port" Width="74" Text="8080" Margin="6,0,14,0"/>
-       <TextBlock Text="用户名" VerticalAlignment="Center"/><TextBox Name="Account" Width="112" Text="admin" Margin="6,0,14,0"/>
-       <TextBlock Text="密码" VerticalAlignment="Center"/><PasswordBox Name="Password" Width="144" Margin="6,0,14,0" Padding="7" VerticalContentAlignment="Center"/>
+       <TextBlock Text="127.0.0.1  端口" VerticalAlignment="Center"/><TextBox Name="Port" Width="74" Text="8080" Margin="6,0,14,0" AutomationProperties.Name="本机 Web UI 端口"/>
+       <TextBlock Text="用户名" VerticalAlignment="Center"/><TextBox Name="Account" Width="112" Text="admin" Margin="6,0,14,0" AutomationProperties.Name="本机 Web UI 用户名"/>
+       <TextBlock Text="密码" VerticalAlignment="Center"/><PasswordBox Name="Password" Width="144" Margin="6,0,14,0" Padding="7" VerticalContentAlignment="Center" AutomationProperties.Name="本机 Web UI 密码"/>
        <Button Name="Connect" Content="连接 Web UI"/><Button Name="Disconnect" Content="断开"/>
       </WrapPanel>
      </Expander>
-     <TextBlock Name="QBState" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" FontSize="13" Margin="6,10,0,0" Text="连接后可查看实时进度。未连接时，程序会在运行期间核对已下载的视频。"/>
+     <TextBlock Name="QBState" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text,RelativeSource={RelativeSource Self}}" Foreground="{DynamicResource Muted}" FontSize="13" Margin="6,10,0,0" Text="连接本机 Web UI 可查看实时进度"/>
     </StackPanel>
     <Border Style="{StaticResource Paper}" Padding="18,15">
      <DockPanel>
-      <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+      <DockPanel Name="TransferHeader" DockPanel.Dock="Top" Margin="0,0,0,10">
        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
         <Button Name="ManageQB" Content="暂停" Visibility="Collapsed" Padding="13,7"/><Button Name="CheckDownloads" Content="检查入库" ToolTip="核对已完成的下载并同步到媒体库" Padding="13,7"/>
-        <Button Name="RetrySearch" Content="换版本" Padding="13,7" ToolTip="仅重搜此任务的其他版本，保留原任务" IsEnabled="False"/>
+        <Button Name="RetrySearch" Content="换版本" Padding="13,7" ToolTip="仅重搜此任务的其他版本，保留原任务" IsEnabled="False">
+         <Button.Style><Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}"><Style.Triggers>
+          <Trigger Property="IsEnabled" Value="False"><Setter Property="Visibility" Value="Collapsed"/></Trigger>
+         </Style.Triggers></Style></Button.Style>
+        </Button>
         <Button Name="ClearHistory" Content="清除记录" ToolTip="清空本地下载记录，保留文件和客户端任务" Style="{StaticResource Quiet}" Padding="13,7" Margin="0"/>
         <Button Name="History" Content="下载记录" Padding="13,7" Margin="0"/>
        </StackPanel>
        <TextBlock Name="TransferTitle" FontSize="17" FontWeight="Medium" VerticalAlignment="Center" Text="下载记录"/>
       </DockPanel>
-      <Grid>
+      <Grid Name="TransferContent">
        <DataGrid Name="Transfers" Style="{StaticResource ListGrid}" RowHeight="72" AutomationProperties.Name="下载任务">
         <DataGrid.Columns><DataGridTemplateColumn Width="*"><DataGridTemplateColumn.CellTemplate><DataTemplate>
          <Grid ToolTip="{Binding Detail}" Margin="6,0" Background="Transparent">
@@ -1585,9 +1804,20 @@
          </Grid>
         </DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn></DataGrid.Columns>
        </DataGrid>
-       <TextBlock Name="TransferEmpty" Text="还没有下载记录" Foreground="{DynamicResource Muted}" IsHitTestVisible="False" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="8,36,8,0" TextTrimming="CharacterEllipsis">
-        <TextBlock.Style><Style TargetType="TextBlock"><Style.Triggers><DataTrigger Binding="{Binding HasItems,ElementName=Transfers}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers></Style></TextBlock.Style>
-       </TextBlock>
+       <StackPanel Name="TransferBlank">
+        <StackPanel.Style><Style TargetType="StackPanel" BasedOn="{StaticResource EmptyState}"><Style.Triggers>
+         <DataTrigger Binding="{Binding HasItems,ElementName=Transfers}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+        </Style.Triggers></Style></StackPanel.Style>
+        <Border Name="TransferMark" Style="{StaticResource EmptyMark}">
+         <Path Width="28" Height="28" Stretch="Uniform" Stroke="{DynamicResource AccentInk}" StrokeThickness="1.8" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M12 2 V15 M7 10 L12 15 L17 10 M3 15 V19 Q3 21 5 21 H19 Q21 21 21 19 V15"/>
+        </Border>
+        <TextBlock Name="TransferEmpty" Text="还没有下载记录" Style="{StaticResource EmptyTitle}"/>
+        <TextBlock Name="TransferHint" Style="{StaticResource EmptyHint}" Text="在这里查看番剧下载和已保存的电子书"/>
+        <StackPanel Name="TransferEmptyActions" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,22,0,0">
+         <Button Name="DownloadAnime" Content="找番剧" Style="{StaticResource EmptyPrimary}"/>
+         <Button Name="DownloadNovel" Content="找轻小说" Style="{StaticResource EmptySecondary}" Margin="10,0,0,0"/>
+        </StackPanel>
+       </StackPanel>
       </Grid>
      </DockPanel>
     </Border>
@@ -1602,6 +1832,7 @@
       </Grid>
       <TextBlock Text="查找设置" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="0,0,13,0" Foreground="{DynamicResource Muted}"/>
       <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+       <Button Name="BackFromSources" Style="{StaticResource EmptySecondary}" Height="34" Margin="0,0,14,0" Content="返回查找" Visibility="Collapsed" ToolTip="回到刚才的查找，保留输入和结果"/>
        <TextBlock Text="设置" Style="{StaticResource Headline}" Margin="0" VerticalAlignment="Center" Foreground="{DynamicResource Ink}"/>
        <Button Name="ShowPreferences" Content="个人偏好  ⋯" Style="{StaticResource RoundTool}" Margin="14,0,0,0" FontSize="13" Padding="12,7" ToolTip="导入或导出个人偏好"/>
        <Popup Name="PreferenceMenu" Placement="Bottom" PlacementTarget="{Binding ElementName=ShowPreferences}" VerticalOffset="7" AllowsTransparency="True">
@@ -1705,7 +1936,12 @@
         <CheckBox Style="{StaticResource SettingSwitch}" Name="AutoRelease" Content="启动时检查软件更新" ToolTip="每天最多一次，有新版时由你决定是否安装。"/>
        </StackPanel>
       </Border>
-      <TextBlock Name="NoSettings" Text="没有匹配的设置" Foreground="{DynamicResource Muted}" Margin="0,10" HorizontalAlignment="Center" Visibility="Collapsed"/>
+      <StackPanel Style="{StaticResource EmptyState}" Margin="0,70,0,0" Visibility="{Binding Visibility,ElementName=NoSettings}">
+       <Border Style="{StaticResource EmptyMark}"><TextBlock Text="&#xE721;" FontFamily="Segoe MDL2 Assets" FontSize="24" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+       <TextBlock Name="NoSettings" Text="没有匹配的设置" Style="{StaticResource EmptyTitle}" Visibility="Collapsed"/>
+       <TextBlock Text="试试「缩放」「播放器」或「轻小说」" Style="{StaticResource EmptyHint}"/>
+       <Button Name="ResetSettingsSearch" Style="{StaticResource EmptySecondary}" Margin="0,22,0,0" Content="清除搜索" HorizontalAlignment="Center"/>
+      </StackPanel>
      </StackPanel>
     </ScrollViewer>
    </DockPanel>
@@ -1819,9 +2055,16 @@
     <Grid.ColumnDefinitions><ColumnDefinition Width="254"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
     <Grid Height="359" VerticalAlignment="Top">
      <Border Background="{DynamicResource Placeholder}" CornerRadius="17">
-      <TextBlock Text="{Binding Initial}" FontSize="60" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource Muted}"/>
+      <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+       <StackPanel.Style><Style TargetType="StackPanel">
+        <Setter Property="Visibility" Value="Collapsed"/>
+        <Style.Triggers><DataTrigger Binding="{Binding Cover}" Value="{x:Null}"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers>
+       </Style></StackPanel.Style>
+       <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource CalendarPlaceholder}"/>
+       <Button Name="RetryCover" Content="重试封面" Margin="0,16,0,0" Visibility="{Binding CanRetryCover}" Style="{StaticResource EmptySecondary}"/>
+      </StackPanel>
      </Border>
-     <Border CornerRadius="17" RenderOptions.BitmapScalingMode="HighQuality">
+     <Border CornerRadius="17" RenderOptions.BitmapScalingMode="HighQuality" IsHitTestVisible="False">
       <Border.Background><ImageBrush ImageSource="{Binding Cover}" AlignmentY="Top" Stretch="UniformToFill"/></Border.Background>
      </Border>
     </Grid>
@@ -1832,11 +2075,11 @@
       </Button>
       <StackPanel>
        <TextBlock Name="DetailTitle" FontSize="23" LineHeight="32" MaxHeight="64" TextTrimming="CharacterEllipsis" TextWrapping="Wrap" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" ToolTip="{Binding Title}"/>
-       <TextBlock Name="DetailOriginal" FontSize="14" Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis" Margin="0,5,0,0"/>
+       <TextBlock Name="DetailOriginal" FontSize="14" Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis" Margin="0,5,0,0" ToolTip="{Binding Text,RelativeSource={RelativeSource Self}}"/>
       </StackPanel>
      </DockPanel>
      <TextBlock Name="DetailScore" DockPanel.Dock="Top" Margin="0,12,0,-6" Foreground="{DynamicResource Ink}" FontSize="15" FontWeight="SemiBold"/>
-     <TextBlock Name="DetailLine" DockPanel.Dock="Top" Margin="0,15,0,0" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource AccentInk}" FontWeight="Medium"/>
+     <TextBlock Name="DetailLine" DockPanel.Dock="Top" Margin="0,15,0,0" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource AccentInk}" FontWeight="Medium" ToolTip="{Binding Text,RelativeSource={RelativeSource Self}}"/>
      <DockPanel DockPanel.Dock="Bottom" Margin="0,22,0,0">
       <Button Name="DetailFind" Content="找资源" Style="{StaticResource Accent}" Padding="20,9" DockPanel.Dock="Right" Margin="8,0,0,0"/>
       <Button Name="DetailWatch" Content="＋ 追番" Padding="13,8" ToolTip="同步到番剧库的「在追」，不会自动下载"/>

@@ -11,7 +11,8 @@ using System.Net;
 partial class App {
     Batch results;
     Entry query;
-    bool busy,clearingFilters;
+    bool busy,clearingFilters,searchStopped,searchWithoutSources;
+    Action recoverSearch;
     static readonly string[] resultFilters={"TeamFilter","SiteFilter","Quality","SubFilter","PixelFilter","EpisodeFilter"};
     Source[] Enabled(){return Source.All.Where(s=>!db.Disabled.Contains(s.Name)).ToArray();}
     partial void MoreFeatures();
@@ -19,7 +20,7 @@ partial class App {
         SetupTeamPriority();
         ServicePointManager.SecurityProtocol=SecurityProtocolType.Tls12;
         SetupProviderSwitches();
-        Click("Search",()=>Search(Input()));
+        Click("Search",()=>{if(explicitVolume)FindNovelFromSearch();else Search(Input());});
         Click("FilterApply",()=>{CloseMenus();Search(Input());});
         Box("Total").TextChanged+=delegate{Text("TotalHint").ToolTip=null;Text("TotalHint").Visibility=Box("Total").Text==""?Visibility.Collapsed:Visibility.Visible;};
         Text("TotalHint").Visibility=Visibility.Collapsed;
@@ -42,9 +43,17 @@ partial class App {
         UI<ComboBox>("Order").SelectionChanged+=delegate{ResetReleaseSort();Display();};
         Click("ResetFilters",ClearFilters);
         Click("ClearFilters",ClearFilters);
+        Click("RecoverSearch",()=>{if(recoverSearch!=null)recoverSearch();});
+        UI<TabControl>("Tabs").SelectionChanged+=delegate(object sender,SelectionChangedEventArgs args){
+            // A provider may have been enabled while the results page was hidden.
+            if(args.OriginalSource==sender && ((TabControl)sender).SelectedIndex==SearchPage && results!=null && results.Hits.Count==0){
+                if(searchWithoutSources)Text("Notes").Text="";
+                ShowResultEmpty(true);
+            }
+        };
         ShowActiveFilters();
         Click("Open",()=>Open(Chosen.Url));
-        Click("Stop",()=>{searchId++;StopSizes();SetBusy(false);Text("Notes").Text+="    已停止等待，保留已到达的结果。";Display();});
+        Click("Stop",()=>{searchId++;searchStopped=true;StopSizes();SetBusy(false);Status("");Text("Notes").Text+="    已停止等待，保留已到达的结果。";Display();});
         win.Closed+=delegate{StopSizes();};
         SetupDownloads();SetupComparison();
         MoreFeatures();
@@ -62,6 +71,39 @@ partial class App {
         try{foreach(string key in resultFilters)UI<ComboBox>(key).SelectedIndex=0;}
         finally{clearingFilters=false;}
         ShowActiveFilters();Display();
+    }
+    void ShowResultEmpty(bool empty){
+        Hits.Visibility=empty?Visibility.Hidden:Visibility.Visible;
+        UI<StackPanel>("ResultEmpty").Visibility=empty?Visibility.Visible:Visibility.Collapsed;
+        recoverSearch=null;
+        if(!empty)return;
+        string title,hint,action=null;
+        bool waiting=busy && Btn("Stop").Visibility==Visibility.Visible;
+        if(results.Hits.Count>0 && resultFilters.Any(key=>UI<ComboBox>(key).SelectedIndex>0)){
+            title="当前筛选没有结果";hint="清除筛选即可恢复列表，保留当前排序";
+            action="清除筛选";recoverSearch=ClearFilters;
+        }else if(waiting){
+            title="正在查找资源…";hint="各来源的结果会陆续显示";
+        }else if(results.Hits.Count>0 && alternativeTo!=null){
+            title="没有找到其他版本";hint="返回列表，查看其他集数或合集";
+            action="显示全部版本";recoverSearch=()=>Btn("AllReleases").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        }else if(!Enabled().Any(s=>!s.Novel) && results.Successful==0){
+            title="番剧来源已关闭";hint="开启一个来源后，回到这里继续搜索";
+            action="选择来源";recoverSearch=()=>OpenSourceSettings(false);
+        }else if(searchWithoutSources && results.Successful==0){
+            title="已开启番剧来源";hint="已保留上次输入的作品和季号";
+            action="重新搜索";recoverSearch=()=>Btn("Search").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        }else if(searchStopped || results.Successful==0){
+            title=searchStopped?"搜索已停止":"来源暂时不可用";
+            hint=searchStopped?"搜索条件已保留":"检查网络连接，或在搜索选项中查看来源状态";
+            action="重新搜索";recoverSearch=()=>Btn("Search").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        }else{
+            title="没有找到相关资源";hint="试试作品的日文名、别名，或调整季号";
+            action="修改关键词";recoverSearch=()=>{Box("TitleBox").Focus();Box("TitleBox").SelectAll();};
+        }
+        Text("NoHits").Text=title;Text("NoHitsHint").Text=hint;
+        Btn("RecoverSearch").Content=action;
+        Btn("RecoverSearch").Visibility=action==null?Visibility.Collapsed:Visibility.Visible;
     }
     static void Open(string url){
         if(new Uri(url).Scheme!="https")throw new Exception("仅允许打开 HTTPS 来源。");
@@ -129,11 +171,10 @@ partial class App {
         Text("ResultTitle").Text=query.Names.First();
         if(alternativeTo!=null)summary=alternativeTo.RowEpisode+"   ·   其他版本 "+rows.Count+" 条";
         if(showMarked)summary="已选版本";
-        Text("Report").Text=Video.Join("   ·   ",query.Label,summary);
+        Text("Report").Text=Video.Join("   ·   ",query.Label,rows.Count==0 && alternativeTo==null?
+            (results.Successful>0?results.Successful+" 个来源已响应":""):summary);
         Text("Report").ToolTip=Text("Report").Text;
-        Text("NoHits").Text=rows.Count>0?"":busy?"正在读取公开来源…":results.Hits.Count>0?"当前条件下没有匹配结果，请清除筛选后重试。":report+"\n请检查来源提示，尝试别名或调整季号。";
-        if(rows.Count==0 && !busy && alternativeTo!=null)Text("NoHits").Text="暂时没有相同集数的其他版本。请返回全部候选查看合集或调整筛选。";
-        Text("NoHits").Visibility=rows.Count==0?Visibility.Visible:Visibility.Collapsed;
+        ShowResultEmpty(rows.Count==0);
         if(Hits.Items.Cast<Hit>().SequenceEqual(rows) && old!=null){
             if(TeamMenu.IsOpen)RefreshTeamMenu();
             ShowIntro(old);UpdateBatchBar();return;
@@ -191,10 +232,11 @@ partial class App {
         if(submittingBatch){Status("请先完成或停止批量提交。");return;}
         ResetDownloadSelection();
         StopSizes();
-        int id=++searchId;alternativeTo=avoid;pinHit=false;ResetReleaseSort();LayoutColumns(e.Novel);
+        int id=++searchId;searchStopped=false;alternativeTo=avoid;pinHit=false;ResetReleaseSort();LayoutColumns(e.Novel);
         CloseHints();SetBusy(true);Tab=SearchPage;Status("正在并行读取公开来源…");results=null;query=e;ClearFilters();
         UI<ComboBox>("TeamFilter").ItemsSource=new[]{"全部字幕组"};UI<ComboBox>("TeamFilter").SelectedIndex=0;
         var sites=Enabled().Where(x=>x.Novel==e.Novel).ToList();
+        searchWithoutSources=sites.Count==0;
         UI<ComboBox>("Quality").Visibility=e.Novel?Visibility.Collapsed:Visibility.Visible;
         UI<ComboBox>("Quality").SelectedIndex=0;
         UI<ComboBox>("SiteFilter").ItemsSource=new[]{"全部来源"}.Concat(sites.Select(s=>s.Name)).ToList();
@@ -202,7 +244,7 @@ partial class App {
         UI<ComboBox>("Order").SelectedIndex=avoid==null?5:4;
         results=new Batch();Display();
         ResolveSeason(e,id);
-        Text("Notes").Text=sites.Count==0?"没有启用来源，请到「设置 → 搜索来源」开启。":String.Join("   ",sites.Select(s=>s.Name+" 查询中"));
+        Text("Notes").Text=sites.Count==0?"未启用番剧来源，可在「设置 → 搜索与来源」开启。":String.Join("   ",sites.Select(s=>s.Name+" 查询中"));
         try{
             var jp=sites.Any(x=>x.Japanese) && !db.OfflineHints?Task.Run(()=>Subject.ForJapaneseBooks(e)):Task.FromResult(e);
             var pending=sites.Select(async src=>{
@@ -227,7 +269,7 @@ partial class App {
             var found=results.Hits.FirstOrDefault(h=>h.Source=="哔哩轻小说");
             if(found!=null && Book && Box("Catalog").Text=="" && Box("TitleBox").Text==e.Title)
                 Box("Catalog").Text=found.Url.Substring(0,found.Url.LastIndexOf('/'))+"/catalog";
-            Status("");
-        }catch(Exception ex){if(id==searchId)Status(ex.Message);}finally{if(id==searchId){SetBusy(false);Display();}}
+            if(UI<TabControl>("Tabs").SelectedIndex==SearchPage)Status("");
+        }catch(Exception ex){if(id==searchId && UI<TabControl>("Tabs").SelectedIndex==SearchPage)Status(ex.Message);}finally{if(id==searchId){SetBusy(false);Display();}}
     }
 }

@@ -12,6 +12,13 @@ partial class Tests {
     [STAThread] public static int Main(string[] args){
         try{
             if(args.Contains("--builtins")){BuiltinTests();return 0;}
+            if(args.Contains("--experience")){ExperienceTests();return 0;}
+            if(args.Contains("--opds")){
+                OpdsCatalogTests();OpdsVolumeTests();OpdsTransferTests();
+                OpdsShelfTests(args.Contains("--opds-catalog"));return 0;
+            }
+            if(args.Contains("--ux-library")){LibraryScenes();return 0;}
+            if(args.Contains("--render")){ExperienceTests();LibraryScenes();}
             UpdateTests();YorumiTests();
             RecoveryTests();SubscriptionTests();IntakeTests();RecordTests();BatchSelectionTests();FrameTests();AirDetailTests();NextTests();
             var folder=Directory.CreateDirectory("build/sample-"+Guid.NewGuid().ToString("N")).FullName;

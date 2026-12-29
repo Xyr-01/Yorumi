@@ -52,7 +52,10 @@ public partial class Video {
             if(bits.Length>=3 && Regex.IsMatch(bits[bits.Length-2],@"^(外传|外傳)$") && !v.Series.Contains("外传"))v.Series+=" · 外传";
             var story=Regex.Match(stem,@"(?i)番外|短篇集?|IF线|IF線|特典|SSS|合集|合订本|合訂本|上册|下册|上冊|下冊|(?<=卷\s)[上下](?=$|\s)");
             if(story.Success){v.Extra=story.Value;v.Volume="";}
-            if(v.Extra=="合集" && v.Series==stem && stem.EndsWith(" 合集") && stem.Length>3)v.Series=stem.Substring(0,stem.Length-3).TrimEnd();
+            if(v.Extra=="合集" && v.Series==stem){
+                var suffix=Regex.Match(stem,@"^(.+?)\s+合集(?:\s+繁体)?$");
+                if(suffix.Success)v.Series=suffix.Groups[1].Value.TrimEnd();
+            }
             return v;
         }
         string dirs=String.Join("\\",bits.Skip(1).Take(Math.Max(0,bits.Length-2)));

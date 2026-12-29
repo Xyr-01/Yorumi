@@ -165,10 +165,44 @@ partial class App {
     Torrent shownFiles;
     int previewId;
     string TorrentDir{get{return Path.Combine(Path.GetDirectoryName(path),"Torrents");}}
+    void FitTransferEmpty(){
+        var height=UI<Grid>("TransferContent").ActualHeight;
+        bool actions=height>=96 && Grid("Transfers").Items.Count==0;
+        UI<Border>("TransferMark").Visibility=height>=206?Visibility.Visible:Visibility.Collapsed;
+        Text("TransferHint").Visibility=height>=133?Visibility.Visible:Visibility.Collapsed;
+        UI<StackPanel>("TransferEmptyActions").Visibility=actions?Visibility.Visible:Visibility.Collapsed;
+        Btn("NewDownload").Visibility=actions?Visibility.Collapsed:Visibility.Visible;
+    }
+    void TransferControls(){
+        bool any=Grid("Transfers").Items.Count>0,pending=db.Deliveries.Any(item=>!item.Imported);
+        UI<DockPanel>("TransferHeader").Visibility=any || pending || liveView?Visibility.Visible:Visibility.Collapsed;
+        Btn("CheckDownloads").Visibility=pending?Visibility.Visible:Visibility.Collapsed;
+        Btn("ClearHistory").Visibility=!liveView && any?Visibility.Visible:Visibility.Collapsed;
+        Btn("RefreshQB").Content=liveView?"刷新任务":"实时任务";
+        Text("TransferHint").Text=liveView?"已连接 qBittorrent，新任务会自动出现在这里":
+            pending?"仍有下载等待入库，可点击「检查入库」核对":"在这里查看番剧下载和已保存的电子书";
+        FitTransferEmpty();
+    }
+    void SetupTransferLayout(){
+        var body=UI<DockPanel>("TransferBody");
+        var route=UI<Expander>("TransferOptions");var login=UI<Expander>("WebOptions");
+        // Preserve the task area on short windows. Opening one panel never clears the other panel's input.
+        route.Expanded+=delegate{if(body.ActualHeight<650)login.IsExpanded=false;};
+        login.Expanded+=delegate{if(body.ActualHeight<650)route.IsExpanded=false;};
+        body.SizeChanged+=delegate{
+            if(body.ActualHeight<650 && login.IsExpanded && route.IsExpanded)
+                (login.IsKeyboardFocusWithin?route:login).IsExpanded=false;
+        };
+        body.IsVisibleChanged+=delegate{if(body.IsVisible)TransferControls();};
+        Btn("CheckDownloads").IsEnabledChanged+=delegate{if(Btn("CheckDownloads").IsEnabled)TransferControls();};
+        UI<Grid>("TransferContent").SizeChanged+=delegate{FitTransferEmpty();};
+    }
     void SetupDownloads(){
-        SetupRoutes();SetupDeliveryMonitor();
+        SetupRoutes();SetupDeliveryMonitor();SetupTransferLayout();
         Click("ToggleRaw",()=>ShowReleaseNotes(Box("Description").Visibility!=Visibility.Visible));
         Click("NewDownload",()=>{Tab=SearchPage;Box("TitleBox").Focus();Box("TitleBox").SelectAll();});
+        Click("DownloadAnime",()=>Btn("NewDownload").RaiseEvent(new RoutedEventArgs(Button.ClickEvent)));
+        Click("DownloadNovel",()=>{Tab=ShelfPage;FocusShelfSearch();});
         Box("Destination").TextChanged+=delegate{Text("DestinationHint").Text=Box("Destination").Text;};
         Box("Destination").Text=db.DownloadPath;
         var confirm=UI<CheckBox>("ConfirmDownload");
@@ -192,7 +226,7 @@ partial class App {
             UI<Expander>("WebOptions").Visibility=OwnClient?Visibility.Collapsed:Visibility.Visible;
             Text("QBState").Text=OwnClient?"点击「实时任务」连接内置下载器，退出 Yorumi 后下载仍可继续。":"连接本机 Web UI 可查看实时进度。";
             Text("QBPath").Text=OwnClient?"内置 qBittorrent":ready?client:"尚未选择 qBittorrent，可用网盘或其他应用";
-            Btn("StartQB").Content=ready?"打开 qBittorrent":"前往官网下载";
+            Btn("StartQB").Content=ready?"打开 qBittorrent":"获取 qBittorrent";
             Btn("StartQB").ToolTip=ready?client:"打开 qBittorrent 官方下载页面";
         };
         displayClient();
@@ -242,20 +276,26 @@ partial class App {
     void History(){
         liveView=false;polling.Stop();UpdateTaskAction();
         Btn("History").Visibility=Visibility.Collapsed;
-        Btn("ClearHistory").Visibility=Visibility.Visible;
         Btn("ClearHistory").IsEnabled=db.History.Count>0;
         Text("TransferEmpty").Text="还没有下载记录";
         var byHash=db.Deliveries.Where(j=>!String.IsNullOrEmpty(j.Hash)).ToLookup(j=>j.Hash);
         foreach(var t in db.History)t.Job=byHash[Hit.Digest(t.Hash)].FirstOrDefault();
         Grid("Transfers").ItemsSource=db.History;Grid("Transfers").Items.Refresh();
         Text("TransferTitle").Text="下载记录  ·  "+db.History.Count+" 项";
+        TransferControls();
     }
     async void RefreshRemote(bool login){
         if(loading)return;
         loading=true;Btn("Connect").IsEnabled=Btn("RefreshQB").IsEnabled=false;
         try{
-            Btn("History").Visibility=Visibility.Visible;Btn("ClearHistory").Visibility=Visibility.Collapsed;
+            Btn("History").Visibility=Visibility.Visible;
             liveView=true;Text("QBState").Text="正在读取本机 qBittorrent…";
+            if(Grid("Transfers").Items.Count==0){
+                Text("TransferEmpty").Text="正在读取实时任务…";
+                Text("TransferTitle").Text="qBittorrent";
+            }
+            TransferControls();
+            if(Grid("Transfers").Items.Count==0)Text("TransferHint").Text="可随时返回本地下载记录";
             if(login){
                 int port;if(!int.TryParse(Box("Port").Text,out port))throw new Exception("请填写端口");
                 var api=new QB(port);string account=Box("Account").Text;
@@ -273,6 +313,7 @@ partial class App {
             if(selected!=null)Grid("Transfers").SelectedItem=rows.FirstOrDefault(r=>Hit.Digest(r.Hash)==selected);
             Text("TransferTitle").Text="qBittorrent  ·  "+rows.Count+" 项";
             Text("TransferEmpty").Text="qBittorrent 当前没有任务";
+            TransferControls();
             Text("QBState").Text=(OwnClient?"内置下载器":"已连接")+" · 每 10 秒刷新　"+DateTime.Now.ToString("HH:mm:ss");
             UpdateTaskAction();
             var acknowledged=ReconcileWeekly(rows);

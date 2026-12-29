@@ -6,11 +6,14 @@ using System.Reflection;
 
 partial class Tests {
     static void UpdateTests(){
-        string asset="Yorumi-4.4.2-"+BuildInfo.Edition+"-Windows-x64.zip";
-        string json="{\"tag_name\":\"v4.4.2\",\"assets\":[{\"name\":\""+asset+"\",\"size\":999,\"state\":\"uploaded\",\"id\":123,\"digest\":\"sha256:"+new string('a',64)+"\"}]}";
+        var current=new Version(BuildInfo.Version.Split('-')[0]);
+        string next=new Version(current.Major,current.Minor,current.Build+1).ToString(3);
+        string asset="Yorumi-"+next+"-"+BuildInfo.Edition+"-Windows-x64.zip";
+        string json="{\"tag_name\":\"v"+next+"\",\"assets\":[{\"name\":\""+asset+"\",\"size\":999,\"state\":\"uploaded\",\"id\":123,\"digest\":\"sha256:"+new string('a',64)+"\"}]}";
         var offer=ReleaseClient.Parse(json);
-        Assert(offer.VersionName=="4.4.2" && ReleaseClient.Parse(json.Replace("4.4.2","4.4.1"))==null &&
-            ReleaseClient.Parse(json.Replace("4.4.2","4.2.99"))==null && ReleaseClient.Newer("4.10.0"),"select only a newer stable release");
+        Assert(offer!=null && offer.VersionName==next && ReleaseClient.Parse(json.Replace(next,current.ToString(3)))==null &&
+            ReleaseClient.Parse(json.Replace(next,"4.2.99"))==null && ReleaseClient.Newer(new Version(current.Major,current.Minor+10,0).ToString(3)),
+            "select only a newer stable release");
         foreach(var invalid in new[]{json.Replace("sha256:",""),json.Replace(asset,"other.zip"),json.Replace(BuildInfo.Edition,BuildInfo.Full?"Portable":"Full"),
             json.Replace("\"tag_name\"","\"prerelease\":true,\"tag_name\"")}){
             bool rejected=false;try{ReleaseClient.Parse(invalid);}catch(InvalidDataException){rejected=true;}

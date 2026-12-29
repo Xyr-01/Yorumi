@@ -92,12 +92,12 @@ public class BookCatalog {
         if(s==null || s.nsfw || s.id<=0 || s.platform!="小说" || s.type!=1)throw new Exception("没有精确匹配的轻小说书目");
         if(chosen==null && known!=null && known.Bgm!=0 && (known.Bgm!=s.id || !s.Titles().Any(n=>!String.IsNullOrEmpty(n) && known.Names.Any(a=>Entry.Norm(a)==Entry.Norm(n)))))
             throw new Exception("书目名称与目录不符");
-        var result=new BookCatalog{Id=s.id,Title=String.IsNullOrEmpty(s.name_cn)?s.name:s.name_cn,Native=s.name,Image=s.images==null?null:s.images.common??s.images.large};
+        var result=new BookCatalog{Id=s.id,Title=String.IsNullOrEmpty(s.name_cn)?s.name:s.name_cn,Native=s.name,Image=Posters.CoverUrl(s.images)};
         if(!s.series)return result;
         var related=ser.Deserialize<List<Subject>>(get("https://api.bgm.tv/v0/subjects/"+s.id+"/subjects"));
         foreach(var v in related.Where(x=>x.type==1 && x.relation=="单行本" && x.id>0 && !x.nsfw && !String.IsNullOrWhiteSpace(x.name))){
             string number=NumberOf(v.name,s.name);
-            result.Volumes.Add(new BookVolume{Id=v.id,Title=v.name,Number=number,Image=v.images==null?null:v.images.common??v.images.large});
+            result.Volumes.Add(new BookVolume{Id=v.id,Title=v.name,Number=number,Image=Posters.CoverUrl(v.images)});
         }
         if(result.Volumes.Count>0 && String.IsNullOrEmpty(result.Image))result.Image=result.Volumes[0].Image;
         return result;

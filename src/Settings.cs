@@ -8,6 +8,26 @@ using System.Windows.Controls.Primitives;
 
 partial class App {
     int settingsPage;
+    int sourceReturn=-1;
+    void OpenSourceSettings(bool novel){
+        sourceReturn=novel?ShelfPage:SearchPage;
+        Tab=SettingsPage;
+        UI<RadioButton>("SettingsTab2").IsChecked=true;
+        Box("SettingQuery").Text=novel?"轻小说来源":"番剧来源";
+        var back=Btn("BackFromSources");
+        back.Content=novel?"返回找书":"返回搜索";
+        back.Visibility=Visibility.Visible;
+        win.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Input,new Action(()=>{
+            if(sourceReturn<0 || closing)return;
+            var first=SourceGrid(novel).Children.OfType<CheckBox>().FirstOrDefault(c=>c.IsVisible);
+            if(first!=null)first.Focus();
+        }));
+    }
+    void LeaveSourceSettings(){
+        int from=sourceReturn;
+        sourceReturn=-1;Btn("BackFromSources").Visibility=Visibility.Collapsed;
+        if(from>=0)Box("SettingQuery").Clear();
+    }
     static readonly string[][] areas={
         new[]{"FrequentSettings","ViewOptions"},
         new[]{"PlaybackOptions","DownloadOptions","TrackOptions"},
@@ -15,6 +35,17 @@ partial class App {
         new[]{"SoftwareOptions"}
     };
     void SetupSettingPages(){
+        Click("ResetSettingsSearch",()=>{Box("SettingQuery").Clear();Box("SettingQuery").Focus();});
+        Click("BackFromSources",()=>{
+            int from=sourceReturn;
+            if(from<0)return;
+            Tab=from;
+            if(from==ShelfPage)FocusShelfSearch();else Box("TitleBox").Focus();
+        });
+        var pages=UI<TabControl>("Tabs");
+        pages.SelectionChanged+=delegate(object sender,SelectionChangedEventArgs e){
+            if(e.OriginalSource==pages && pages.SelectedIndex!=SettingsPage && sourceReturn>=0)LeaveSourceSettings();
+        };
         var preferences=UI<UniformGrid>("SearchPreferences");
         preferences.SizeChanged+=delegate{preferences.Columns=preferences.ActualWidth<550?1:2;};
         for(int i=0;i<areas.Length;i++){

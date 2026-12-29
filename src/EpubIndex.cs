@@ -8,6 +8,10 @@ using System.Web.Script.Serialization;
 public partial class Hit {
     public EpubFile BookFile {get;set;}
     public bool HasBookFile {get{return BookFile!=null;}}
+    public bool HasOpds {get{return HasBookFile && BookFile.OpdsId!=null;}}
+    public string BookCredit {get{return HasOpds?BookFile.OpdsAuthor:null;}}
+    public string BundleAction {get{return SendingBundle?"保存中":SentBundle?"已保存":"下载合集";}}
+    internal bool SendingBundle,SentBundle;
     internal string PublicShareCode;
     public bool HasBookShare {get{return PublicShareCode!=null;}}
 }
@@ -15,6 +19,16 @@ public partial class Hit {
 public sealed class EpubFile {
     public string Title,Series,Volume,Url,SourceDate;
     internal string Contents;
+    internal string OpdsId,OpdsScript,OpdsAuthor;
+    internal bool OpdsExact;
+    internal int MissingImages;
+    internal EpubFile SelectOpds(bool collection,bool traditional){
+        if(OpdsId==null)throw new InvalidOperationException("请先选择文库版本。");
+        var copy=(EpubFile)MemberwiseClone();
+        if(collection)copy.Volume=null;
+        copy.OpdsScript=traditional?"zh_TW":"zh_CN";
+        return copy;
+    }
     public bool IsCollection {get{return String.IsNullOrEmpty(Volume);}}
     public string Label {get{return IsCollection?"合集":"第 "+Volume+" 卷";}}
 }

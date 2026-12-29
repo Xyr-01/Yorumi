@@ -25,6 +25,10 @@ internal static partial class EpubSave {
     }
     static string Contents(ZipArchive zip,XDocument opf,string root){
         var hints=new HashSet<string>();
+        var identifiers=opf.Descendants().Where(x=>x.Name.LocalName=="identifier").Select(x=>x.Value.Trim()).ToArray();
+        bool catalog=identifiers.Any(id=>Regex.IsMatch(id,@"^wk8[1-9][0-9]{0,5}$"));
+        bool topOnly=catalog || identifiers.Any(id=>id.StartsWith("urn:yorumi:wk8",StringComparison.Ordinal));
+        Func<string,string> volume=label=>catalog?OpdsPublication.Number(label):VolumeHeading(label);
         var files=opf.Descendants().Where(x=>x.Name.LocalName=="item" &&
             ((string)x.Attribute("media-type")=="application/x-dtbncx+xml" || ((string)x.Attribute("properties")??"").Split(' ').Contains("nav")));
         foreach(var file in files.Take(2)){
@@ -32,15 +36,17 @@ internal static partial class EpubSave {
                 var entry=Linked(zip,root,(string)file.Attribute("href"));if(entry==null)continue;
                 var navigation=ReadXml(entry,true);
                 foreach(var point in navigation.Descendants().Where(x=>x.Name.LocalName=="navPoint")){
+                    if(topOnly && point.Ancestors().Any(x=>x.Name.LocalName=="navPoint"))continue;
                     var label=point.Elements().FirstOrDefault(x=>x.Name.LocalName=="navLabel");
-                    string number=VolumeHeading(label==null?null:label.Value);if(number==null)continue;
+                    string number=volume(label==null?null:label.Value);if(number==null)continue;
                     var link=point.Descendants().FirstOrDefault(x=>x.Name.LocalName=="content");
                     if(link!=null && Linked(zip,entry.FullName,(string)link.Attribute("src"))!=null)hints.Add(number);
                 }
                 foreach(var nav in navigation.Descendants().Where(x=>x.Name.LocalName=="nav" && x.Attributes().Any(a=>
                     a.Name.LocalName=="type" && a.Value.Split(' ').Contains("toc") || a.Name.LocalName=="role" && a.Value=="doc-toc"))){
                     foreach(var link in nav.Descendants().Where(x=>x.Name.LocalName=="a")){
-                        string number=VolumeHeading(link.Value);
+                        if(topOnly && link.Ancestors().Count(x=>x.Name.LocalName=="li")>1)continue;
+                        string number=volume(link.Value);
                         if(number!=null && Linked(zip,entry.FullName,(string)link.Attribute("href"))!=null)hints.Add(number);
                     }
                 }
@@ -49,7 +55,7 @@ internal static partial class EpubSave {
         return hints.Count==0?null:String.Join(",",hints.OrderBy(x=>decimal.Parse(x,CultureInfo.InvariantCulture)).Take(500));
     }
     internal static string CollectionHints(string path){
-        try{return new FileInfo(path).Length<=MaxBytes?Validate(path):null;}
+        try{return new FileInfo(path).Length<=OpdsTransfer.Limit?Validate(path):null;}
         catch(Exception){return null;}
     }
 }

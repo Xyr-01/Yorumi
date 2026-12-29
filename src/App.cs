@@ -39,6 +39,7 @@ partial class App {
         }
         files=db.Inventory;
         using(var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream("Main.xaml"))win=(Window)XamlReader.Load(stream);
+        win.Title="Yorumi   ·   "+BuildInfo.Version;
         foreach(string name in new[]{"Works","Shelf","SeasonGrid"})PosterWall.Install(UI<ListBox>(name));
         SetupMark();
         var bounds=SystemParameters.WorkArea;
@@ -87,7 +88,7 @@ partial class App {
         UI<StackPanel>("TotalBox").Visibility=UI<CheckBox>("Soft").Visibility=Book?Visibility.Collapsed:Visibility.Visible;
         UI<DockPanel>("CatalogBox").Visibility=Visibility.Collapsed;
         Box("Catalog").Clear();
-        Text("QueryHint").Text=Book?"输入书名或书名和卷号":"搜索番剧名、日文名或别名";
+        Text("QueryHint").Text=Book?"输入书名或书名和卷号":"输入番剧名、轻小说名或别名";
         Btn("Picker").ToolTip=Book?"从 Bangumi 选择书目":"从 Bangumi 选季并填入集数";
         Box("TitleBox").Clear();Box("Number").Text="1";Box("Total").Clear();
     }

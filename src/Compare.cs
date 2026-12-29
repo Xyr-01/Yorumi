@@ -25,7 +25,7 @@ public partial class Hit : INotifyPropertyChanged {
     public bool CanDownload {get{return Magnet!=null || Torrent!=null;}}
     public string ActionLabel {get{
         if(HasBookShare)return "复制码打开";
-        if(HasBookFile)return Sending?"保存中":Sent?"已保存":BookFile.IsCollection?"下载合集":"下载";
+        if(HasBookFile)return Sending?"保存中":Sent?"已保存":BookFile.IsCollection?"下载合集":HasOpds?"下载本卷":"下载";
         if(Source=="哔哩轻小说")return Passed?"在线阅读":"打开卷页";
         return Sending?"提交中":Sent?"已提交":CanDownload?"下载":"打开原页";
     }}

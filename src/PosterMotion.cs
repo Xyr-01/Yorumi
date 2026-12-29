@@ -23,9 +23,15 @@ partial class App {
     void CalendarArtReady(Airing[] batch){
         samplesChanged=true;
         if(!SeasonGrid.IsVisible || !MotionAllowed)return;
+        var wall=PosterWall.Find(SeasonGrid);
+        if(wall==null || wall.Scrolling)return;
         foreach(var row in batch){
-            var item=SeasonGrid.ItemContainerGenerator.ContainerFromItem(row);
-            if(item!=null)EnterView(ArtLayer(item),0,135,.16);
+            var item=SeasonGrid.ItemContainerGenerator.ContainerFromItem(row) as ListBoxItem;
+            // One extra row is measured for scrolling. Its artwork should be
+            // ready when it enters the viewport, without an offscreen animation.
+            if(item==null || !item.IsVisible || !item.IsArrangeValid || !wall.IsAncestorOf(item))continue;
+            double top=item.TranslatePoint(new Point(),wall).Y;
+            if(top<wall.ViewportHeight && top+item.ActualHeight>0)EnterView(ArtLayer(item),0,135,.16);
         }
     }
     static Border ArtLayer(DependencyObject node){
@@ -41,6 +47,10 @@ partial class App {
     // Only the hovered cover receives a light. The captions, hit targets and other tiles stay still.
     Border litPoster;
     void SetupPosterMotion(){
+        PosterWall.RecycleCards(SeasonGrid,card=>{
+            if(litPoster!=null && card.IsAncestorOf(litPoster))ClearPoster(false);
+            ResetView(ArtLayer(card));
+        });
         foreach(var gallery in new[]{"Works","SeasonGrid","Shelf","SearchPicks"}){
             var list=UI<ItemsControl>(gallery);
             list.PreviewMouseMove+=delegate(object sender,MouseEventArgs e){

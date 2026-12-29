@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Threading;
 using System.Threading.Tasks;
 using System.Collections.Generic;
@@ -15,6 +16,15 @@ partial class App {
     partial void MoreFeatures(){
         Click("Bili",()=>Open("https://www.linovelib.com/"));
         Click("Update",()=>CheckAll(false));
+        Click("CheckWatch",()=>CheckAll(false));
+        Click("WatchAnime",()=>Btn("AddWatch").RaiseEvent(new RoutedEventArgs(Button.ClickEvent)));
+        Click("WatchNovel",()=>{Tab=ShelfPage;FocusShelfSearch();});
+        Grid("List").PreviewKeyDown+=delegate(object sender,KeyEventArgs e){
+            if(e.Key!=Key.Enter || Keyboard.Modifiers!=ModifierKeys.None || Grid("List").SelectedItem==null || !Btn("Find").IsEnabled ||
+                !(ItemsControl.ContainerFromElement(Grid("List"),e.OriginalSource as DependencyObject) is DataGridRow))return;
+            e.Handled=true;
+            if(!e.IsRepeat)Btn("Find").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        };
         var opts=UI<StackPanel>("Options");
         var auto=autoOption=new CheckBox{IsChecked=db.Auto,Content="后台追更",Style=(Style)win.FindResource("SettingSwitch")};
         opts.Children.Add(auto);
@@ -72,6 +82,7 @@ partial class App {
     async void CheckAll(bool background){
         if(busy)return;
         if(db.Items.Count==0){Status("请先加入等 BD 或订阅轻小说卷。");return;}
+        var tabs=UI<TabControl>("Tabs");int origin=tabs.SelectedIndex;
         SetBusy(true);Btn("Stop").Visibility=Visibility.Collapsed;
         var fresh=new List<string>();
         try{
@@ -79,7 +90,9 @@ partial class App {
             var cache=new Dictionary<string,string>();
             foreach(var item in items){
                 if(closing || (background && !db.Auto))break;
-                Status("检查 "+(++i)+" / "+items.Length+"　"+item.Title+" "+item.Label);
+                Btn("CheckWatch").Content=(++i)+" / "+items.Length;
+                if(tabs.SelectedIndex==WatchPage || !background && tabs.SelectedIndex==origin)
+                    Status("检查 "+i+" / "+items.Length+"　"+item.Title+" "+item.Label);
                 var enabled=Enabled();
                 bool inspect=!db.ManualPreview && !item.Novel && !item.Told;
                 bool offline=db.OfflineHints;
@@ -120,7 +133,9 @@ partial class App {
                 tray.ShowBalloonTip(8000,"Yorumi",message,Forms.ToolTipIcon.Info);
             }
             if(i==items.Length){db.LastCheck=DateTime.UtcNow.Ticks;Save();}
-            if(!background)Tab=WatchPage;Status(message);
-        }catch(Exception ex){Status("检查中断："+ex.Message);}finally{SetBusy(false);}
+            if(!background && tabs.SelectedIndex==origin)Tab=WatchPage;
+            if(tabs.SelectedIndex==WatchPage)Status(message);
+        }catch(Exception ex){Status("检查中断："+ex.Message);}
+        finally{Btn("CheckWatch").Content="检查全部";SetBusy(false);}
     }
 }

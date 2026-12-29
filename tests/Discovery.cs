@@ -1,5 +1,7 @@
 using System;
 using System.IO;
+using System.Collections.Generic;
+using System.Threading;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
@@ -114,7 +116,76 @@ partial class Tests {
         first.Title=title;picks.Items.Refresh();
         app.win.Width=1110;app.win.Height=710;app.win.UpdateLayout();
     }
+    static void SearchRecoveryTests(){
+        var app=Isolated();
+        app.db.OfflineCovers=app.db.OfflineHints=app.db.ReduceMotion=true;
+        app.db.Disabled=Source.All.Select(s=>s.Name).ToList();
+        var root=(FrameworkElement)app.win.Content;
+        var field=app.UI<TextBox>("TitleBox");
+        var tabs=app.UI<TabControl>("Tabs");
+        var recover=app.UI<Button>("RecoverSearch");
+        var grid=app.UI<DataGrid>("Results");
+        try{
+            app.UI<ComboBox>("ThemeMode").SelectedIndex=2;
+            Draw(root,1000,650,"search-home");
+            var shortcut=app.UI<Button>("FromNovels");
+            var bar=app.UI<Border>("QueryBar");
+            var pt=shortcut.TranslatePoint(new Point(),bar);
+            Assert(pt.Y>=0 && pt.Y+shortcut.ActualHeight<=bar.ActualHeight && pt.X>field.ActualWidth,
+                "novel action stays inside the query bar above the suggestions popup");
+            field.Text="星河 第0卷";
+            Press(app,"FromNovels");
+            Assert(tabs.SelectedIndex==App.SearchPage && field.Text=="星河 第0卷","invalid volume stays editable without navigating");
+            field.Text="星河 第7.5卷";
+            Assert(app.UI<Border>("QuerySeason").Visibility==Visibility.Collapsed && app.UI<Button>("MoreSearch").Visibility==Visibility.Collapsed &&
+                app.UI<Button>("Search").Visibility==Visibility.Collapsed && shortcut.Visibility==Visibility.Visible,
+                "explicit volume hides all TV controls and leaves the novel action visible");
+            using(var hold=new ManualResetEventSlim()){
+                int requests=0;
+                app.db.Disabled.Remove(EpubIndex.Site);
+                app.findLegacyBooks=(entry,source)=>new Batch{Successful=1};
+                app.findOpds=(entry,token)=>{
+                    Interlocked.Increment(ref requests);
+                    hold.Wait(5000,token);
+                    return new Batch{Successful=1};
+                };
+                Press(app,"Search");
+                WaitFor(()=>requests==1,3);
+                Assert(tabs.SelectedIndex==App.ShelfPage && app.UI<TextBox>("ShelfNumber").Text=="7.5" && app.UI<TextBox>("ShelfQuery").Text=="星河",
+                    "Enter and the novel action use the same exact decimal volume");
+                tabs.SelectedIndex=App.SearchPage;
+                Press(app,"FromNovels");
+                hold.Set();WaitFor(()=>!app.bookBusy,4);
+                Assert(tabs.SelectedIndex==App.ShelfPage && !app.bookBusy && requests==1,"reopening a pending book lookup reuses the original request");
+                tabs.SelectedIndex=App.SearchPage;
+            }
+            Assert(field.Text=="星河 第7.5卷","returning preserves the typed novel title");
+            field.Text="星河";Press(app,"Search");
+            Draw(root,1000,650,"search-no-sources");
+            Assert((string)recover.Content=="选择来源" && grid.Visibility==Visibility.Hidden,"empty result distinguishes disabled sources without an empty table");
+            Press(app,"RecoverSearch");
+            Assert(tabs.SelectedIndex==App.SettingsPage && app.UI<RadioButton>("SettingsTab2").IsChecked==true,"result action opens the provider settings");
+            app.db.Disabled.Clear();Press(app,"BackFromSources");
+            Assert(tabs.SelectedIndex==App.SearchPage && (string)recover.Content=="重新搜索" && !app.IsSearching && field.Text=="星河" &&
+                app.UI<Border>("QuerySeason").Visibility==Visibility.Visible,"returning with sources enabled keeps the query and waits for a retry");
+            var e=new Entry{Title="星河",Number="3"};
+            app.ShowReleases(e,new List<Hit>());
+            Press(app,"RecoverSearch");
+            Assert(field.SelectedText==field.Text && field.Text=="星河","empty successful query can be edited with a single click");
+            var row=WebSample(e,"01");row.ReadPage=true;
+            app.ShowReleases(e,new List<Hit>{row});
+            var order=app.UI<ComboBox>("Order");order.SelectedIndex=4;
+            app.UI<ComboBox>("Quality").SelectedIndex=2;
+            app.UI<ComboBox>("ThemeMode").SelectedIndex=1;
+            Draw(root,1000,650,"search-filtered");
+            Assert((string)recover.Content=="清除筛选" && grid.Items.Count==0,"empty filtered view offers a local reset");
+            Press(app,"RecoverSearch");
+            Assert(grid.Items.Count==1 && grid.SelectedItem==row && grid.Visibility==Visibility.Visible && order.SelectedIndex==4,
+                "recovering a filtered row restores selection and sort without a fresh search");
+        }finally{app.win.Close();}
+    }
     static void DiscoveryTests(){
+        SearchRecoveryTests();
         var app=Isolated();
         app.db.OfflineCovers=app.db.OfflineHints=true;
         app.db.Disabled=Source.All.Select(x=>x.Name).ToList();

@@ -125,11 +125,11 @@ partial class App {
         Click("DetailFind",()=>CalendarAction(false));
         UI<Border>("AirBackdrop").MouseLeftButtonDown+=delegate(object o,MouseButtonEventArgs e){CloseAirDetails();e.Handled=true;};
     }
-    void CalendarMarks(){
+    void CalendarMarks(int first=0){
         if(calendar!=null){
             var identified=db.Marks.Where(m=>m.Series.SubjectId>0).GroupBy(m=>m.Series.SubjectId).ToDictionary(g=>g.Key,g=>g.First());
             var others=db.Marks.Where(m=>m.Series.SubjectId<=0).ToArray();
-            foreach(var item in calendar.Shows){
+            foreach(var item in calendar.Shows.Skip(first)){
                 WatchMark mark;
                 if(!identified.TryGetValue(item.Id,out mark) && others.Length>0){
                     var target=item.ToEntry();mark=others.FirstOrDefault(m=>m.Matches(target));
@@ -152,7 +152,7 @@ partial class App {
     }
     void ShowAirText(Airing item){
         var e=item.ToEntry();
-        Text("DetailTitle").Text=item.Title;
+        SetHeading("DetailTitle",item.Title);
         Text("DetailOriginal").Text=item.Native==item.Title?"":item.Native;
         Text("DetailOriginal").Visibility=String.IsNullOrWhiteSpace(Text("DetailOriginal").Text)?Visibility.Collapsed:Visibility.Visible;
         Text("DetailLine").Text=Video.Join("   ·   ",item.Platform,item.Total>0?"全 "+item.Total+" 集":"",
@@ -170,7 +170,7 @@ partial class App {
         var item=SeasonGrid.SelectedItem as Airing;
         if(item==null || airDetail!=null || choosingSubject || recordAction!=null)return;
         int request=++airGeneration;
-        airDetail=item;CloseMenus();CloseHints();
+        airDetail=item;CloseMenus();CloseHints();QueueCalendarArt();
         var layer=UI<Grid>("AirLayer");
         layer.DataContext=item;
         UI<Grid>("Workspace").IsHitTestVisible=false;
@@ -193,6 +193,9 @@ partial class App {
                 return Airing.From(value);
             });
             if(closing || request!=airGeneration || airDetail!=item)return;
+            if(item.Cover==null && !String.IsNullOrWhiteSpace(metadata.Image) && metadata.Image!=item.Image){
+                item.Image=metadata.Image;item.ClearArtAttempt();item.NotifyCoverState();QueueCalendarArt();
+            }
             item.CopyMetadata(metadata);ShowAirText(item);
             if(calendar!=null && loadingQuarter==0 && calendar.Shows.Contains(item)){
                 var cache=AirQuarter.FileFor(SeasonDir,calendar.Year,calendar.Quarter);
@@ -207,7 +210,7 @@ partial class App {
     }
     void CloseAirDetails(bool focus=true){
         if(airDetail==null)return;
-        airDetail=null;airGeneration++;
+        airDetail=null;airGeneration++;QueueCalendarArt();
         var layer=UI<Grid>("AirLayer");
         layer.Visibility=Visibility.Collapsed;layer.DataContext=null;
         UI<Grid>("Workspace").IsHitTestVisible=true;

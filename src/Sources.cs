@@ -172,6 +172,12 @@ public partial class Source {
     internal static string Request(string url,string json){return Encoding.UTF8.GetString(Bytes(url,json)).TrimStart('\uFEFF');}
     static readonly SourceCooldown cooldown=new SourceCooldown();
     internal static DateTime CoverResume {get{return cooldown.Until("lain.bgm.tv");}}
+    internal const string CoverStatusKey="Yorumi.CoverHttpStatus";
+    internal static void CloseCoverResponse(WebException error,int status){
+        // Framework 4.8 throws on StatusCode after disposal. Preserve only the
+        // status so the cover loader can distinguish a missing size from a denial.
+        using(error.Response)error.Data[CoverStatusKey]=status;
+    }
     public static byte[] Bytes(string url,string json=null){
         return Bytes(url,json,CancellationToken.None);
     }
@@ -188,8 +194,11 @@ public partial class Source {
         }
         catch(WebException ex){
             var response=ex.Response as HttpWebResponse;
-            if(response==null || (int)response.StatusCode!=429){
-                if(response!=null)response.Dispose();
+            if(response==null)throw;
+            int status=(int)response.StatusCode;
+            if(status!=429){
+                if(host=="lain.bgm.tv")CloseCoverResponse(ex,status);
+                else response.Dispose();
                 throw;
             }
             var now=DateTime.UtcNow;
@@ -199,13 +208,19 @@ public partial class Source {
         }
     }
     static byte[] Receive(HttpWebRequest req,string url,string json){
-        if(url.EndsWith(".torrent"))req.AllowAutoRedirect=false;
+        if(url.EndsWith(".torrent") || req.RequestUri.Host=="lain.bgm.tv")req.AllowAutoRedirect=false;
         req.UserAgent=BuildInfo.Client+" (Windows; personal media catalog)";
         req.Timeout=13000;req.ReadWriteTimeout=13000;req.MaximumAutomaticRedirections=3;
         req.AutomaticDecompression=DecompressionMethods.GZip|DecompressionMethods.Deflate;
         if(json!=null){
             req.Method="POST";req.ContentType="application/json";
             var data=Encoding.UTF8.GetBytes(json);
+            // Send the small search body with its headers on direct connections.
+            // A proxy's service point may be shared by unrelated destinations.
+            if(req.RequestUri.Host=="api.bgm.tv" && req.RequestUri.AbsolutePath=="/v0/search/subjects"){
+                req.ContentLength=data.Length;
+                if(req.ServicePoint.Address.Host==req.RequestUri.Host)req.ServicePoint.Expect100Continue=false;
+            }
             using(var output=req.GetRequestStream())output.Write(data,0,data.Length);
         }
         using(var r=(HttpWebResponse)req.GetResponse())
@@ -213,7 +228,13 @@ public partial class Source {
         using(var ms=new MemoryStream()){
             if(r.ResponseUri.Host!=req.RequestUri.Host || r.ResponseUri.Scheme!="https")throw new Exception("重定向至其他站点，已跳过");
             var buf=new byte[32768];int n;
-            while((n=stream.Read(buf,0,buf.Length))>0){ms.Write(buf,0,n);if(ms.Length>6000000)throw new Exception("页面过大");}
+            while((n=stream.Read(buf,0,buf.Length))>0){
+                if(ms.Length+n>6000000){
+                    if(req.RequestUri.Host=="lain.bgm.tv")throw new InvalidDataException("封面文件过大。");
+                    throw new Exception("页面过大");
+                }
+                ms.Write(buf,0,n);
+            }
             return ms.ToArray();
         }
     }

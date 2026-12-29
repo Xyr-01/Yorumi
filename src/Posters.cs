@@ -19,15 +19,16 @@ public partial class Work : INotifyPropertyChanged {
         if(PropertyChanged!=null)PropertyChanged(this,new PropertyChangedEventArgs("Detail"));
     }}
     public BitmapImage Cover {get{return cover;}set{cover=value;Detail=null;if(PropertyChanged!=null)PropertyChanged(this,new PropertyChangedEventArgs("Cover"));}}
-    public string Initial {get{return System.Globalization.StringInfo.GetNextTextElement(Title);}}
     public string Flag {get{return Gap?"缺集":"";}}
     public string Badge {get{return Novel?"轻小说":Web && BD?"BD / WEB":BD?"BD":Web?"WEB":Rows.Any(x=>x.Version=="DVD")?"DVD":"";}}
     public string Shade {get{
-        var colors=new[]{"#264762","#345A61","#4A546F","#674E68","#475F79","#4B6D66"};
-        return colors[(int)Title[0]%colors.Length];
+        var colors=new[]{"#2F4760","#315354","#4A4868","#63465A","#554B47","#465A50","#405368"};
+        uint index=0;
+        foreach(char c in Title??"")index=unchecked(index*31+c);
+        return colors[index%colors.Length];
     }}
 }
-public static class Posters {
+public static partial class Posters {
     internal static string Location(string dir,Work w){
         return CacheFile.Keyed(dir,(w.Novel?"book":"anime")+Entry.Norm(w.Title),".jpg");
     }
@@ -38,9 +39,14 @@ public static class Posters {
             photo.StreamSource=stream;photo.EndInit();photo.Freeze();return photo;
         }
     }
-    static readonly Regex PublicCover=new Regex(@"^https://lain\.bgm\.tv/(?:r/\d+/)?pic/cover/[a-zA-Z0-9/_-]+\.(?:jpg|jpeg|png)$");
+    static readonly Regex PublicCover=new Regex(@"\Ahttps://lain\.bgm\.tv/(?:r/[0-9]{1,4}/)?pic/cover/(?:[a-zA-Z0-9_-]+/)*[a-zA-Z0-9_-]+\.(?:jpg|jpeg|png)\z");
     internal static string Original(string url){
         return PublicCover.IsMatch(url??"")?Regex.Replace(url,@"/r/\d+/pic/","/pic/"):null;
+    }
+    internal static string CoverUrl(Subject.Images images,bool preview=false){
+        if(images==null)return null;
+        var urls=preview?new[]{images.grid,images.common,images.large}:new[]{images.common,images.large,images.grid};
+        return urls.FirstOrDefault(url=>Original(url)!=null);
     }
     static int NativeWidth(byte[] data){
         using(var stream=new MemoryStream(data)){
@@ -85,7 +91,7 @@ public static class Posters {
         string url=File.Exists(link)?Original(File.ReadAllText(link)):null;
         if(url==null){
             var match=Match(w.Title,Subject.Find(w.Title,false));
-            if(match!=null)url=Original(match.images.large??match.images.common);
+            if(match!=null)url=Original(match.images.large)??Original(CoverUrl(match.images));
         }
         if(url!=null){
             var data=Source.Bytes(url,null,cancel);
@@ -100,9 +106,9 @@ public static class Posters {
         return Decode(thumb,Math.Min(width,1536));
     }
     public static BitmapImage Thumbnail(Subject row){
-        var url=row.images==null?null:row.images.grid;
-        if(!Regex.IsMatch(url??"", @"^https://lain\.bgm\.tv/r/\d+/pic/cover/[a-zA-Z0-9/_-]+\.(?:jpg|jpeg|png)$"))return null;
-        return Decode(Source.Bytes(url),85);
+        if(row==null || row.images==null)return null;
+        byte[] data;
+        return ReadCover(CoverUrl(row.images,true),85,CancellationToken.None,ReadBytes,out data);
     }
     public static Subject Match(string title,IEnumerable<Subject> options){
         string wanted=Entry.Norm(title);
@@ -117,10 +123,17 @@ public static class Posters {
             Entry.Norm(Regex.Replace(x.name_cn??"",@"\s+[A-Z][A-Z ]+$",""))==wanted).ToList();
         return extended.Count==1?extended[0]:null;
     }
+    internal static BitmapImage CachedCover(string file){
+        if(File.Exists(file)){
+            try{return Decode(File.ReadAllBytes(file));}catch(Exception){}
+        }
+        return null;
+    }
     public static BitmapImage Get(string dir,Work w,bool network,Subject chosen=null,bool useExisting=false,CancellationToken cancel=default(CancellationToken)){
         string file=Location(dir,w);
-        if((chosen==null || useExisting) && File.Exists(file)){
-            try{return Decode(File.ReadAllBytes(file));}catch(Exception){}
+        if(chosen==null || useExisting){
+            var cached=CachedCover(file);
+            if(cached!=null)return cached;
         }
         if(!network || w.Novel && chosen==null)return null;
         if(chosen==null){
@@ -128,18 +141,23 @@ public static class Posters {
             chosen=Match(w.Title,Subject.Find(w.Title,false));
         }
         if(chosen==null || chosen.images==null)return null;
-        string url=chosen.images.common??chosen.images.large;
-        if(!Regex.IsMatch(url??"", @"^https://lain\.bgm\.tv/(?:r/\d+/)?pic/cover/[a-zA-Z0-9/_-]+\.(?:jpg|jpeg|png)$"))return null;
-        var data=Source.Bytes(url,null,cancel);
-        cancel.ThrowIfCancellationRequested();
-        var result=Decode(data);
-        CacheFile.Write(file,stream=>stream.Write(data,0,data.Length),cancel);
-        if(!w.Novel && !useExisting){
+        string url=CoverUrl(chosen.images);
+        byte[] data;
+        var result=DownloadCover(file,url,cancel,out data);
+        if(result!=null && !w.Novel && !useExisting){
             string hash;
             using(var sha=System.Security.Cryptography.SHA256.Create())hash=Convert.ToBase64String(sha.ComputeHash(data));
             var source=System.Text.Encoding.UTF8.GetBytes(Original(chosen.images.large??url)??url);
             CacheFile.Write(CacheFile.Keyed(dir,"source/"+hash,".txt"),stream=>stream.Write(source,0,source.Length),cancel);
         }
+        return result;
+    }
+    internal static BitmapImage DownloadCover(string file,string url,CancellationToken cancel,out byte[] bytes){
+        var result=ReadCover(url,350,cancel,ReadBytes,out bytes);
+        if(result==null)return null;
+        cancel.ThrowIfCancellationRequested();
+        var data=bytes;
+        CacheFile.Write(file,stream=>stream.Write(data,0,data.Length),cancel);
         return result;
     }
 }

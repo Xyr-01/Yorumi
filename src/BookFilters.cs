@@ -44,6 +44,7 @@ partial class App {
     }
     // Subscription-only rows belong to the bookshelf, never to the file index.
     void GatherSeries(){
+        bookArtChecked.Clear();
         bookSubscriptions=SubscriptionKeys();
         bookRows=works.Where(w=>w.Novel).ToList();
         var titles=new HashSet<string>(bookRows.Select(w=>Entry.Norm(w.Title)));
@@ -106,11 +107,18 @@ partial class App {
         ShowLocalBooks();BookFilterCaption();
     }
     void ShelfViewState(int count,bool query){
+        bool welcome=bookRows.Count==0 && !HasBookFilters && !(query && editingOnlineTitle);
+        ArrangeShelf(false,welcome,count>0);
         Text("ShelfCount").Text=count+" 部";
-        Btn("ShelfLocal").Visibility=query?Visibility.Visible:Visibility.Collapsed;
+        Btn("ShelfLocal").Visibility=Visibility.Collapsed;
         Btn("ShelfFacets").Visibility=bookRows.Count>0?Visibility.Visible:Visibility.Collapsed;
         Text("ShelfEmpty").Visibility=count==0?Visibility.Visible:Visibility.Collapsed;
-        Text("ShelfEmpty").Text=HasBookFilters?"没有符合筛选的系列":query?"按 Enter 查询在线书目":"搜索书名，或添加已有小说文件夹";
+        Text("ShelfEmpty").Text=welcome?"想读哪本轻小说？":HasBookFilters?"没有符合筛选的书":
+            bookRows.Count==0?"继续在线找书":"书架上没有这本书";
+        Text("ShelfHelp").Text=welcome?"在线查找单卷或合集，也可以添加本地文件夹。":
+            query?"保留书名和卷号，继续在线查找。":"清除筛选后可查看全部藏书。";
+        Btn("ShelfSearchOnline").Visibility=!welcome && count==0 && query?Visibility.Visible:Visibility.Collapsed;
+        Btn("ResetShelfFilters").Margin=new Thickness(query?10:0,0,0,0);
         Btn("ResetShelfFilters").Visibility=count==0 && HasBookFilters?Visibility.Visible:Visibility.Collapsed;
         BookFilterCaption();
     }

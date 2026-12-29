@@ -9,28 +9,36 @@ using System.Windows.Threading;
 // All queue state and bindings live on the dispatcher. Workers only do I/O and decode frozen bitmaps.
 internal sealed class SeasonCovers : IDisposable {
     internal const int Concurrency=4;
+    internal const int DiskConcurrency=4;
+    readonly HashSet<Airing> reading=new HashSet<Airing>();
     readonly Func<Airing,bool,CancellationToken,BitmapImage> load;
     readonly Action<Airing[]> cacheChanged;
     readonly Dispatcher dispatcher=Dispatcher.CurrentDispatcher;
     readonly DispatcherTimer publish=new DispatcherTimer(DispatcherPriority.Background);
     readonly DispatcherTimer wake=new DispatcherTimer(DispatcherPriority.Background);
     readonly Dictionary<Airing,CancellationTokenSource> active=new Dictionary<Airing,CancellationTokenSource>();
-    readonly Dictionary<Airing,BitmapImage> ready=new Dictionary<Airing,BitmapImage>();
+    sealed class Result {
+        internal string Url;
+        internal BitmapImage Image;
+    }
+    readonly Dictionary<Airing,Result> ready=new Dictionary<Airing,Result>();
     Airing[] rows=new Airing[0];
-    bool online,reading,queued,disposed;
+    bool online,queued,disposed;
     int visible;
     DateTime prefetchAt;
     internal SeasonCovers(Func<Airing,bool,CancellationToken,BitmapImage> read,Action<Airing[]> changed){
         load=read;cacheChanged=changed;
-        publish.Interval=TimeSpan.FromMilliseconds(55);
+        publish.Interval=TimeSpan.FromMilliseconds(16);
         publish.Tick+=delegate{Flush();};
         wake.Tick+=delegate{wake.Stop();Queue();};
     }
 
     internal void SetViewport(Airing[] next,int inView,bool allowNetwork){
         if(disposed)return;
+        bool moved=visible!=inView || online!=allowNetwork || !next.Take(inView).SequenceEqual(rows.Take(visible));
         rows=next;visible=inView;online=allowNetwork;
-        prefetchAt=DateTime.UtcNow.AddMilliseconds(180);
+        foreach(var row in rows)row.ArtOffline=!allowNetwork;
+        if(moved)prefetchAt=DateTime.UtcNow.AddMilliseconds(120);
         // Cancel a jump to a different area, not a small change in scroll offset.
         foreach(var pair in active)
             if(!online || !rows.Contains(pair.Key))pair.Value.Cancel();
@@ -40,16 +48,17 @@ internal sealed class SeasonCovers : IDisposable {
     void Queue(){
         if(queued || disposed)return;
         queued=true;
-        dispatcher.BeginInvoke(DispatcherPriority.Background,new Action(Pump));
+        dispatcher.BeginInvoke(DispatcherPriority.Input,new Action(Pump));
     }
     void Pump(){
         queued=false;wake.Stop();
         if(disposed || rows.Length==0)return;
-        // Disk hits must not wait behind a slow HTTP response. One short batch at a time
-        // also limits wasted decoding if the user drags the scrollbar to another page.
-        if(!reading){
-            var local=rows.Where(r=>r.Cover==null && !r.CacheChecked && !active.ContainsKey(r)).Take(12).ToArray();
-            if(local.Length>0)ReadCache(local);
+        // Keep a few independent reads in flight. Pick the next job from the latest
+        // viewport so a slow image cannot hold up a whole row or a fast scroll.
+        foreach(var row in rows){
+            if(reading.Count>=DiskConcurrency)break;
+            if(row.Cover!=null || row.CacheChecked || active.ContainsKey(row) || !reading.Add(row))continue;
+            ReadCache(row);
         }
         if(!online || active.Count>=Concurrency)return;
         var now=DateTime.UtcNow;
@@ -58,7 +67,7 @@ internal sealed class SeasonCovers : IDisposable {
         var next=DateTime.MaxValue;
         for(int i=0;i<rows.Length && active.Count<Concurrency;i++){
             var row=rows[i];
-            if(row.Cover!=null || !row.CacheChecked || row.ArtAttempts>=2 || active.ContainsKey(row) || ready.ContainsKey(row))continue;
+            if((row.Cover!=null && !row.ReplaceArt) || !row.CacheChecked || row.ArtAttempts>=2 || active.ContainsKey(row) || ready.ContainsKey(row))continue;
             var due=i>=visible && prefetchAt>row.RetryArtAt?prefetchAt:row.RetryArtAt;
             if(due>now){if(due<next)next=due;continue;}
             var cancel=new CancellationTokenSource();
@@ -71,25 +80,23 @@ internal sealed class SeasonCovers : IDisposable {
         wake.Interval=TimeSpan.FromMilliseconds(Math.Max(10,Math.Min(3600000,(due-DateTime.UtcNow).TotalMilliseconds)));
         wake.Start();
     }
-    async void ReadCache(Airing[] batch){
-        reading=true;
-        var images=new BitmapImage[batch.Length];
+    async void ReadCache(Airing row){
+        string url=row.Image;
+        BitmapImage image=null;
         try{
-            await Task.Run(()=>{
-                for(int i=0;i<batch.Length;i++){
-                    try{images[i]=load(batch[i],false,CancellationToken.None);}
-                    catch(Exception){/* Treat an unreadable local image as a cache miss. */}
-                }
-            });
-            if(disposed)return;
-            for(int i=0;i<batch.Length;i++){
-                var row=batch[i];
-                row.CacheChecked=true;
-                if(row.Cover==null && images[i]!=null)row.Cover=images[i];
+            image=await Task.Run(()=>load(row,false,CancellationToken.None));
+        }catch(Exception){/* A damaged image is a cache miss. */}
+        finally{
+            reading.Remove(row);
+            if(!disposed){
+                row.CacheChecked=row.Image==url;
+                if(row.CacheChecked && row.Cover==null && image!=null)row.Cover=image;
+                Queue();
             }
-        }finally{reading=false;Queue();}
+        }
     }
     async void Download(Airing row,CancellationTokenSource cancel){
+        string url=row.Image;
         BitmapImage image=null;
         bool failed=false;
         try{
@@ -97,12 +104,12 @@ internal sealed class SeasonCovers : IDisposable {
         }catch(Exception){failed=true;}
         finally{
             active.Remove(row);
-            bool stopped=cancel.IsCancellationRequested;
+            bool stopped=cancel.IsCancellationRequested || url!=row.Image;
             cancel.Dispose();
-            if(!disposed && stopped)row.CacheChecked=false;
+            if(!disposed && stopped && row.Cover==null)row.CacheChecked=false;
             if(!disposed && !stopped){
                 if(image!=null){
-                    ready[row]=image;
+                    ready[row]=new Result{Url=url,Image=image};
                     if(!publish.IsEnabled)publish.Start();
                 }else if(failed){
                     // A rate limit pauses the host rather than consuming every poster's retry.
@@ -116,9 +123,20 @@ internal sealed class SeasonCovers : IDisposable {
     void Flush(){
         publish.Stop();
         if(disposed || ready.Count==0)return;
-        var batch=ready.ToArray();ready.Clear();
-        foreach(var pair in batch)if(pair.Key.Cover==null)pair.Key.Cover=pair.Value;
-        cacheChanged(batch.Select(pair=>pair.Key).ToArray());
+        var batch=new List<Airing>(ready.Count);
+        var completed=ready.ToArray();ready.Clear();
+        foreach(var pair in completed){
+            // A detail lookup may have supplied a corrected URL between
+            // decoding and the next dispatcher tick.
+            if(pair.Key.Image!=pair.Value.Url){
+                pair.Key.CacheChecked=false;Queue();continue;
+            }
+            if(pair.Key.Cover!=null && !pair.Key.ReplaceArt)continue;
+            pair.Key.Cover=pair.Value.Image;
+            pair.Key.ReplaceArt=false;
+            batch.Add(pair.Key);
+        }
+        if(batch.Count>0)cacheChanged(batch.ToArray());
     }
     public void Dispose(){
         disposed=true;wake.Stop();publish.Stop();

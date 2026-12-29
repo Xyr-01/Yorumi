@@ -27,7 +27,7 @@ partial class App {
         Kinds.SelectionChanged+=delegate{FilterWorks();};
         Works.SelectionChanged+=delegate{
             var w=Current;if(w==null)return;
-            Text("WorkTitle").Text=w.PosterTitle;Text("WorkTitle").ToolTip=w.PosterTitle;
+            SetHeading("WorkTitle",w.PosterTitle);
             TintHeader();UI<Expander>("MoreInfo").IsExpanded=false;
             Text("SectionTitle").Text=w.Novel?"选卷":"选集";
             Btn("Inspect").IsEnabled=Btn("ShowDir").IsEnabled=w.Bookmark==null;
@@ -68,9 +68,21 @@ partial class App {
         });
         SetupPlayback();
         Click("ShowDir",()=>Reveal((Episodes.SelectedItem as Video).FileName));
-        Click("Rescan",()=>ScanPaths(db.Folders.ToArray()));
+        Click("Rescan",()=>ScanPaths(db.Folders.ToArray(),true));
         Click("ImportFolder",Scan);
         Click("EmptyCalendar",()=>Tab=CalendarPage);
+        Click("ClearLibraryQuery",()=>Btn("ClearFilter").RaiseEvent(new RoutedEventArgs(Button.ClickEvent)));
+        Click("IncludeExtras",()=>{
+            var check=UI<CheckBox>("HideExtras");
+            check.IsChecked=false;check.RaiseEvent(new RoutedEventArgs(CheckBox.ClickEvent));
+        });
+        Click("LookupLibraryQuery",()=>{
+            var title=Box("Filter").Text.Trim();
+            Tab=SearchPage;
+            Btn("ClearQuery").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Box("TitleBox").Text=title;
+            Box("TitleBox").SelectAll();
+        });
         Click("ResetLibrary",()=>{
             libraryFacets.Clear();
             UI<RadioButton>("LibraryAll").IsChecked=true;Kinds.SelectedIndex=0;
@@ -87,12 +99,22 @@ partial class App {
     }
     void Rebuild(){
         watched=SubscriptionSnapshot();
-        tried.Clear();works=Work.Build(files,db.Items);Btn("Rescan").IsEnabled=db.Folders.Count>0;
+        tried.Clear();works=Work.Build(files,db.Items);Btn("Rescan").IsEnabled=!scanning && db.Folders.Count>0;
         foreach(var work in works.Where(w=>w.MatchedMovie!=null))
             if(db.Renamed.Any(r=>!r.Novel && r.Title==work.Title) ||
                 db.Edits.Any(e=>e.Title==work.Title && work.Rows.Any(v=>Intake.Paths.Equals(v.FileName,e.FileName))))
                 work.MatchedMovie=null;
-        libraryFacets.Clear();Box("Filter").Clear();Kinds.SelectedIndex=0;FilterWorks();ResetShelf();
+        if(!scanning){
+            libraryFacets.Clear();Box("Filter").Clear();Kinds.SelectedIndex=0;FilterWorks();ResetShelf();
+            return;
+        }
+        // A scan can finish while the user is browsing other titles or waiting
+        // for a search. Update the inventory without discarding that work.
+        FilterWorks(true);
+        bookArtTried.Clear();GatherSeries();
+        if(onlineShelf)return;
+        if(!String.IsNullOrWhiteSpace(Box("ShelfQuery").Text))ShowLocalBooks();
+        else{RememberShelf();RestoreShelf();}
     }
     Dictionary<string,string> watched;
     Dictionary<string,string> SubscriptionSnapshot(){
@@ -151,12 +173,9 @@ partial class App {
         UI<StackPanel>("LibraryEmpty").Visibility=rows.Count==0?Visibility.Visible:Visibility.Collapsed;
         UI<Border>("Inspector").Visibility=rows.Count==0?Visibility.Hidden:Visibility.Visible;
         FacetCaption(false);
-        Text("LibraryHint").Text=animeCount==0?"把喜欢的作品放进番剧库":"没有匹配的作品";
-        var empty=animeCount==0?Visibility.Visible:Visibility.Collapsed;
         UI<DockPanel>("LibraryTools").Visibility=animeCount==0?Visibility.Collapsed:Visibility.Visible;
-        Text("LibraryGuide").Visibility=Btn("EmptyCalendar").Visibility=empty;
-        Btn("ResetLibrary").Visibility=animeCount==0?Visibility.Collapsed:Visibility.Visible;
         if(animeCount!=0)UI<Viewbox>("SeasonStrip").Visibility=Visibility.Collapsed;
+        if(rows.Count==0)ShowLibraryEmpty(animeCount,filter!="",wish,waiting,kind>0 || libraryFacets.Active);
         if(rows.Count>0){
             Works.SelectedItem=keep?target:preserve?rows[Math.Max(0,Math.Min(previousIndex,rows.Count-1))]:
                 kind!=7 && rows.Contains(previous)?previous:rows[0];
@@ -178,7 +197,23 @@ partial class App {
                 }));
             }else if(!preserve)Works.ScrollIntoView(Current);
         }
-        Btn("ImportFolder").Visibility=animeCount==0?Visibility.Visible:Visibility.Collapsed;
+    }
+    void ShowLibraryEmpty(int total,bool query,bool wish,bool waiting,bool filtered){
+        bool first=total==0,scope=wish || waiting;
+        bool extras=!first && !query && !filtered && !scope && db.HideExtras;
+        bool discovery=!query && !filtered && scope;
+        Text("LibraryHint").Text=first?"把喜欢的作品放进番剧库":query?"没有匹配的作品":extras?"已隐藏特典":
+            discovery?(wish?"还没有想看的作品":"还没有在追的作品"):"没有符合筛选条件的作品";
+        Text("LibraryGuide").Text=first?"拖入番剧或轻小说文件夹，原文件保留在原处":
+            query?"换个关键词，或带上搜索词去找资源":extras?"当前库里只有特典，可在设置中调整显示方式":
+            discovery?(wish?"在季度番表中将感兴趣的作品标为「想看」":"在季度番表中将喜欢的作品标为「追番」"):
+            "更改筛选条件，或查看全部作品";
+        Btn("ImportFolder").Visibility=first?Visibility.Visible:Visibility.Collapsed;
+        Btn("EmptyCalendar").Visibility=first || discovery?Visibility.Visible:Visibility.Collapsed;
+        Btn("ClearLibraryQuery").Visibility=Btn("LookupLibraryQuery").Visibility=!first && query?Visibility.Visible:Visibility.Collapsed;
+        Btn("IncludeExtras").Visibility=extras?Visibility.Visible:Visibility.Collapsed;
+        Btn("ResetLibrary").Content=discovery?"查看全部":"清除筛选";
+        Btn("ResetLibrary").Visibility=!first && !query && !extras?Visibility.Visible:Visibility.Collapsed;
     }
     internal static ScrollViewer FindScroll(DependencyObject root){
         var view=root as ScrollViewer;if(view!=null)return view;
@@ -266,23 +301,41 @@ partial class App {
             else Status("已取消扫描。也可以将文件夹拖入媒体库。");
         }
     }
-    internal async void ScanPaths(string[] roots){
+    void ScanState(bool active){
+        scanning=active;
+        Btn("Scan").IsEnabled=Btn("ImportFolder").IsEnabled=Btn("ShelfAdd").IsEnabled=!active;
+        Btn("Rescan").IsEnabled=!active && db.Folders.Count>0;
+        Btn("ImportFolder").Content=active?"正在扫描…":"添加文件夹";
+        Btn("Scan").Content=Btn("ShelfAdd").Content=active?"正在扫描…":"＋  添加文件夹";
+    }
+    internal async void ScanPaths(string[] roots,bool refresh=false){
         if(scanning)return;
         if(roots.Length==0){Status("请拖入文件夹。");return;}
-        scanning=true;Btn("Scan").IsEnabled=Btn("ImportFolder").IsEnabled=Btn("Rescan").IsEnabled=false;
+        var tabs=UI<TabControl>("Tabs");
+        int start=tabs.SelectedIndex,request=bookRequest;
+        string filter=Box("Filter").Text,shelfQuery=Box("ShelfQuery").Text;
+        bool follow=!refresh && (start==LibraryPage || start==ShelfPage);
+        ScanState(true);
         int n=0,skip=0,books=0;string last="";
         try{
+            await Task.Yield();
+            if(closing)return;
             foreach(string root in roots){
                 if(!Directory.Exists(root)){last="无法访问 "+root+"，已保留原记录。";continue;}
-                int failed=0;Status("只读扫描中　"+root);Btn("Scan").Content="正在扫描…";
+                int failed=0;if(tabs.SelectedIndex==start)Status("只读扫描中　"+root);
                 var rows=await Task.Run(()=>Video.Scan(root,out failed));
                 if(closing)return;
                 n+=rows.Count;books+=rows.Count(v=>v.IsBook);skip+=failed;
                 if(rows.Count==0 && failed>0){last="读取失败，保留原记录。";continue;}
+                follow=follow && tabs.SelectedIndex==start && request==bookRequest &&
+                    filter==Box("Filter").Text && shelfQuery==Box("ShelfQuery").Text;
                 Import(root,rows,failed);
+                request=bookRequest;
             }
-            Tab=books==n && n>0?ShelfPage:LibraryPage;Status("扫描完成，本次识别 "+n+" 个文件。库中有 "+works.Count(x=>!x.Novel)+" 部番剧、"+works.Count(x=>x.Novel)+" 部轻小说。"+(skip==0?"":"跳过 "+skip+" 项。")+last);
+            if(tabs.SelectedIndex!=start)return;
+            if(follow && n>0)Tab=books==n || start==ShelfPage && books>0?ShelfPage:LibraryPage;
+            Status("扫描完成，本次识别 "+n+" 个文件。库中有 "+works.Count(x=>!x.Novel)+" 部番剧、"+works.Count(x=>x.Novel)+" 部轻小说。"+(skip==0?"":"跳过 "+skip+" 项。")+last);
         }catch(Exception ex){Status("扫描失败："+ex.Message);}
-        finally{scanning=false;Btn("Scan").Content="＋  添加文件夹";Btn("Scan").IsEnabled=Btn("ImportFolder").IsEnabled=true;Btn("Rescan").IsEnabled=db.Folders.Count>0;}
+        finally{ScanState(false);}
     }
 }

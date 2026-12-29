@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Globalization;
 using System.Text.RegularExpressions;
@@ -64,12 +65,16 @@ partial class App {
     BookSlot ShelfVolume{get{return Volumes.SelectedItem as BookSlot;}}
     string BookDir{get{return Path.Combine(Path.GetDirectoryName(path),"Books");}}
     int bookRequest;
+    CancellationTokenSource opdsSearch;
+    internal Func<Entry,CancellationToken,Batch> findOpds=OpdsCatalog.Lookup;
+    internal Func<Entry,Source,Batch> findLegacyBooks=(entry,source)=>Source.Run(entry,new[]{source},Source.Get);
     bool changingBook,gettingBooks;
     internal bool bookBusy;
     BookCatalog bookData;
     Entry requestedBook;
     List<Work> bookRows=new List<Work>();
     readonly HashSet<Work> bookArtTried=new HashSet<Work>();
+    readonly HashSet<Work> bookArtChecked=new HashSet<Work>();
     void SizeBookSources(){
         // The expander shares only the results pane. Keep the chosen volume and
         // actions stationary even if the sources return many lines of text.
@@ -82,13 +87,20 @@ partial class App {
         view.Height=compact?Math.Max(1,remaining):Double.NaN;
         view.MaxHeight=compact?Double.PositiveInfinity:Math.Min(168,remaining-resultsHeight);
     }
+    void FocusShelfSearch(){
+        var field=Box("ShelfQuery");
+        field.Focus();field.SelectAll();
+        if(!field.IsKeyboardFocused)field.Dispatcher.BeginInvoke(DispatcherPriority.Input,new Action(()=>{
+            if(UI<TabControl>("Tabs").SelectedIndex==ShelfPage && !closing && field.IsVisible){field.Focus();field.SelectAll();}
+        }));
+    }
     void SetupShelf(){
-        SetupShelfHints();SetupBookFilters();
+        SetupShelfHints();SetupBookFilters();SetupShelfExperience();
         var inspector=UI<Border>("BookInspector");
         inspector.SizeChanged+=delegate{
-            bool compact=inspector.ActualHeight<560;
+            bool compact=inspector.ActualHeight<560 || onlineShelf;
             var art=UI<Border>("BookHero");
-            art.Width=compact?76:93;art.Height=compact?108:132;
+            art.Width=onlineShelf?60:compact?76:93;art.Height=onlineShelf?85:compact?108:132;
         };
         var area=UI<Grid>("BookActionsArea");
         area.SizeChanged+=delegate{
@@ -121,7 +133,10 @@ partial class App {
             UpdateBookActions();
         };
         Click("CancelEpub",()=>{if(bookDownload!=null)bookDownload.Cancel();});
-        win.Closing+=delegate{if(bookDownload!=null)bookDownload.Cancel();};
+        win.Closing+=delegate{
+            if(bookDownload!=null)bookDownload.Cancel();
+            if(opdsSearch!=null)opdsSearch.Cancel();
+        };
         Box("ShelfNumber").TextChanged+=delegate{
             if(changingBook)return;
             RemoveInlineVolume();
@@ -150,6 +165,12 @@ partial class App {
         Box("ShelfQuery").TextChanged+=delegate{
             Text("ShelfPlaceholder").Visibility=String.IsNullOrWhiteSpace(Box("ShelfQuery").Text)?Visibility.Visible:Visibility.Collapsed;
             if(changingBook || !Box("ShelfQuery").IsKeyboardFocused)return;
+            if(Box("ShelfQuery").Text.Length==0){
+                RestoreShelf();
+                return;
+            }
+            if(!onlineShelf)RememberShelf();
+            else editingOnlineTitle=true;
             SyncInlineVolume();
             ShowLocalBooks();
             SuggestShelf();
@@ -162,11 +183,21 @@ partial class App {
         Click("ForumLookup",()=>BookClue("lightnovel.us"));
         Click("PostLookup",()=>BookClue("bilibili.com"));
         UI<CheckBox>("BookBundles").Click+=delegate{ShowBookRows();};
+        UI<CheckBox>("OpdsTraditional").Click+=delegate{
+            if(editions==null)return;
+            foreach(var row in editions.Where(h=>h.HasOpds)){
+                row.Sent=row.SentBundle=false;row.Notify();
+            }
+        };
         var hits=Grid("BookResults");
         hits.AddHandler(Button.ClickEvent,new RoutedEventHandler((sender,args)=>{
             var button=args.OriginalSource as Button;var hit=button==null?null:button.DataContext as Hit;
             if(hit==null)return;args.Handled=true;
-            try{if(hit.HasBookShare)OpenBookShare(hit);else if(hit.HasBookFile)SaveBook(hit);else Open(hit.Url);}catch(Exception ex){Status(ex.Message);}
+            try{
+                if(hit.HasBookShare)OpenBookShare(hit);
+                else if(hit.HasBookFile)SaveBook(hit,hit.HasOpds && (string)button.Tag=="OpdsBundle");
+                else Open(hit.Url);
+            }catch(Exception ex){Status(ex.Message);}
         }));
         var clock=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(450)};
         clock.Tick+=delegate{LoadBookArt();};
@@ -182,21 +213,33 @@ partial class App {
     }
     internal void ResetShelf(){
         bookArtTried.Clear();
+        shelfReturnTitle=null;
         GatherSeries();
         RestoreShelf();
     }
     void BackToShelf(){
-        ChangeSection("ShelfBody",-1);
+        if(onlineShelf)ChangeSection("ShelfBody",-1);
         RestoreShelf();
     }
     void RestoreShelf(){
         CloseShelfHints();changingBook=true;
+        editingOnlineTitle=false;
         Box("ShelfQuery").Clear();Box("ShelfNumber").Text="1";Box("Catalog").Clear();
         var rows=FilterBooks(bookRows);
-        Shelf.ItemsSource=rows;Shelf.SelectedIndex=rows.Count>0?0:-1;
+        var previous=shelfReturnTitle==null?null:rows.FirstOrDefault(w=>w.Title==shelfReturnTitle);
+        var volume=shelfReturnNumber;var offset=shelfReturnOffset;
+        shelfReturnTitle=shelfReturnNumber=null;
+        Shelf.ItemsSource=rows;Shelf.SelectedItem=previous??rows.FirstOrDefault();
         ShelfViewState(rows.Count,false);
         changingBook=false;
-        if(ShelfBook!=null){ChooseShelf(ShelfBook,null,null,false);Shelf.ScrollIntoView(ShelfBook);}
+        if(ShelfBook!=null){
+            ChooseShelf(ShelfBook,previous==null?null:volume,null,false);
+            if(previous==null)Shelf.ScrollIntoView(ShelfBook);
+            else Shelf.Dispatcher.BeginInvoke(DispatcherPriority.Loaded,new Action(()=>{
+                if(closing || onlineShelf || ShelfBook!=previous)return;
+                var wall=PosterWall.Find(Shelf);if(wall!=null)wall.SetVerticalOffset(offset);
+            }));
+        }
         else{UI<Border>("BookInspector").Visibility=Visibility.Collapsed;ClearBooks();}
 
     }
@@ -218,7 +261,11 @@ partial class App {
         Text("BookSignalHint").Visibility=rows.Count==0?Visibility.Visible:Visibility.Collapsed;
     }
     void ClearBooks(){
+        OfferRecovery();
+        Btn("BookSourceSetup").Visibility=Visibility.Collapsed;
+        if(opdsSearch!=null){opdsSearch.Cancel();opdsSearch=null;}
         UI<Expander>("BookOptions").IsExpanded=false;
+        UI<CheckBox>("OpdsTraditional").Visibility=Visibility.Collapsed;
         editions=null;UI<CheckBox>("BookBundles").IsChecked=false;UI<CheckBox>("BookBundles").Visibility=Visibility.Collapsed;
         UI<DockPanel>("BookAccess").Visibility=Grid("BookResults").Visibility=Visibility.Collapsed;
         bookRequest++;bookBusy=false;
@@ -245,8 +292,10 @@ partial class App {
     void ChooseShelf(Work work,string number,BookCatalog series,bool online,bool refreshing=false){
         if(!refreshing){ClearBooks();}
         UI<Border>("BookInspector").Visibility=Visibility.Visible;
-        Text("ShelfTitle").Text=work.Title;Text("ShelfTitle").ToolTip=work.Title;
-        Btn("EditBook").Visibility=Btn("RemoveBook").Visibility=work.Rows.Count>0 || TrackedVolumes(work).Any()?Visibility.Visible:Visibility.Collapsed;
+        SetHeading("ShelfTitle",work.Title);
+        bool onShelf=work.Rows.Count>0 || TrackedVolumes(work).Any();
+        Btn("EditBook").Visibility=Btn("RemoveBook").Visibility=onShelf?Visibility.Visible:Visibility.Collapsed;
+        Btn("ShelfCover").Visibility=onShelf || !onlineShelf?Visibility.Visible:Visibility.Collapsed;
         bookData=series??BookCatalog.Cached(BookDir,work.Title);
         Text("ShelfNative").Text=bookData==null?"":bookData.Native;
         Text("ShelfNative").ToolTip=Text("ShelfNative").Text;
@@ -264,7 +313,7 @@ partial class App {
         if(!online)Box("Catalog").Clear();
         changingBook=false;
         int gap=chips.Count(x=>x.Gap),following=chips.Count(x=>x.Following);
-        Text("BookOwned").Text=Video.Join("  ·  ",work.Rows.Count>0?"本地 "+work.CountText:"",gap>0?"待补 "+gap+" 卷":"",
+        Text("BookOwned").Text=Video.Join("  ·  ",work.Rows.Count>0?"本地 "+work.CountText:onlineShelf?"在线书目":"",gap>0?"待补 "+gap+" 卷":"",
             following>0?"订阅 "+following+" 卷":"",bookData!=null && bookData.Volumes.Count>0?"书目 "+bookData.Volumes.Count+" 卷":"");
         Text("BookOwned").ToolTip=gap>0?"未见本地单卷  "+String.Join("、",chips.Where(x=>x.Gap).Select(x=>x.Number))+"  ·  仅检查已有整数卷之间的空缺":Text("BookOwned").Text;
         UpdateBookActions();
@@ -292,8 +341,10 @@ partial class App {
         Btn("TrackBook").Content=subscribed?"已订阅 ↗":"＋ 订阅本卷";
         Btn("TrackBook").ToolTip=subscribed?"在追更清单查看本卷":"仅订阅当前卷号";
         Btn("FindEdition").Content=number!=null?"找第 "+number+" 卷":"请填卷号";
+        Btn("FindEdition").Visibility=onlineShelf?Visibility.Collapsed:Visibility.Visible;
+        Btn("TrackBook").Visibility=Visibility.Visible;
         if(!bookBusy && requestedBook==null)
-            Text("BookSignalHint").Text=number==null?"输入卷号，查看可用版本":"点击「找第 "+number+" 卷」查看可用版本";
+            Text("BookSignalHint").Text=number==null?"请在上方输入卷号":onlineShelf?"按 Enter 或点击「找书下载」查看本卷":"选好卷号后，可查找单卷和合集";
     }
     void PlayBook(){
         var part=ShelfVolume;if(part==null || part.Files.Count==0)return;
@@ -323,7 +374,16 @@ partial class App {
     void LookupShelf(){
         string text=Box("ShelfQuery").Text;
         if(String.IsNullOrWhiteSpace(text) && ShelfBook!=null)text=ShelfBook.Title;
-        var e=BookInput(text,Box("ShelfNumber").Text,Box("Catalog").Text);
+        if(String.IsNullOrWhiteSpace(text)){FocusShelfSearch();Status("请输入书名或作者。");return;}
+        Entry e;
+        try{e=BookInput(text,Box("ShelfNumber").Text,Box("Catalog").Text);}
+        catch(Exception ex){
+            Status(ex.Message);
+            var field=Box("ShelfNumber");
+            try{Entry.Num(field.Text,true);field=Box("ShelfQuery");}catch(Exception){}
+            field.Focus();field.SelectAll();return;
+        }
+        if(bookBusy && requestedBook!=null && requestedBook.Title==e.Title && requestedBook.Number==e.Number && requestedBook.Catalog==e.Catalog)return;
         OpenShelfSearch(e,true,null,null);
     }
     async Task<BookCatalog> LoadCatalog(Work work,Subject chosen,bool art,List<string> states){
@@ -344,6 +404,7 @@ partial class App {
         var series=await task;var batch=new Batch();
         if(request!=bookRequest || closing)return batch;
         if(series!=null){
+            if(ShelfBook!=null && ShelfBook.Title==work.Title)work=ShelfBook;
             bookArtTried.Remove(work);
             ChooseShelf(work,e.Number,series,true,true);
             var edition=series.FindVolume(e);
@@ -359,19 +420,27 @@ partial class App {
         if(db.OfflineHints || db.Disabled.Contains("Bangumi 书目"))return entry;
         return await Task.Run(()=>Subject.ForJapaneseBooks(entry));
     }
+    async Task<Batch> OpdsBatch(Entry entry){
+        using(var cancel=opdsSearch=new CancellationTokenSource()){
+            var token=cancel.Token;
+            try{return await Task.Run(()=>findOpds(entry,token));}
+            catch(OperationCanceledException){return new Batch();}
+            finally{if(opdsSearch==cancel)opdsSearch=null;}
+        }
+    }
     internal async void OpenShelfSearch(Entry e,bool lookup,Work existing=null,Subject chosen=null){
         CloseShelfHints();
-        if(existing==null)ChangeSection("ShelfBody",1);
+        RememberShelf();
+        if(!onlineShelf && UI<Border>("ShelfWelcomeSlot").Child==null)ChangeSection("ShelfBody",1);
         Tab=ShelfPage;ClearBooks();
+        if(bookDownload==null)Status("");
         changingBook=true;
         Box("ShelfQuery").Text=e.Names[0];Box("ShelfNumber").Text=e.Number;Box("Catalog").Text=e.Catalog??"";
         var local=existing??bookRows.FirstOrDefault(w=>e.Names.Any(n=>BookRef.Equal(n,w.Title)));
         if(local==null)local=new Work{Title=e.Names[0],Novel=true,Rows=new List<Video>(),CountText="在线书目"};
-        if(!Shelf.Items.Contains(local))Shelf.ItemsSource=new[]{local};
-        Shelf.SelectedItem=local;changingBook=false;Shelf.ScrollIntoView(local);
-        Text("ShelfCount").Text=Shelf.Items.Count+" 部";
-        Btn("ShelfLocal").Visibility=Visibility.Visible;Text("ShelfEmpty").Visibility=Visibility.Collapsed;
-        Btn("ShelfFacets").Visibility=Btn("ResetShelfFilters").Visibility=Visibility.Collapsed;
+        ArrangeShelf(true,false,false);
+        Shelf.ItemsSource=new[]{local};
+        Shelf.SelectedItem=local;changingBook=false;
         ChooseShelf(local,e.Number,null,true);
         int request=bookRequest;requestedBook=e;bookBusy=true;
         Text("BookSignalHint").Text="正在查找书目…";
@@ -380,21 +449,25 @@ partial class App {
             bool useCatalog=!db.Disabled.Contains("Bangumi 书目");
             var list=new List<Hit>();var states=new List<string>();
             if(!useCatalog && sites.Length==0){
-                Text("BookSignalHint").Text="已关闭全部小说来源，可在设置中开启。";
+                Text("BookSignalHint").Text="已关闭全部轻小说来源";
+                OfferRecovery("选择来源",()=>OpenSourceSettings(true));
                 return;
             }
             var catalog=useCatalog?LoadCatalog(local,chosen,!db.OfflineCovers,states):Task.FromResult<BookCatalog>(null);
             var japan=lookup && sites.Any(x=>x.Japanese)?JapaneseTitle(e,catalog,request):Task.FromResult(e);
             // File/catalog searches proceed even when Bangumi or a store is slow.
             var pending=new List<Task<Batch>>();
-            Task<Batch> index=null,singles=null;
-            string problem=lookup?null:"点「查本卷」查找 EPUB";
+            Task<Batch> index=null,singles=null,opds=null;
+            string problem=null;
             if(useCatalog)pending.Add(CatalogBatch(e,local,catalog,request));
             if(lookup){
                 var source=sites.FirstOrDefault(src=>src.Name==EpubIndex.Site);
-                if(source==null)problem="单卷 EPUB 来源已关闭";
+                if(source==null)problem="文库 EPUB 来源已关闭";
                 else{
-                    index=Task.Run(()=>Source.Run(e,new[]{source},Source.Get));
+                    // Preparing a book starts a remote packaging job. Search metadata only
+                    // here and leave the acquisition to the user's explicit download click.
+                    opds=OpdsBatch(e);pending.Add(opds);
+                    index=Task.Run(()=>findLegacyBooks(e,source));
                     pending.Add(index);
                 }
             }
@@ -414,17 +487,28 @@ partial class App {
             }));
             while(true){
                 if(request!=bookRequest || closing)return;
-                var rows=list.GroupBy(h=>h.Url).Select(g=>g.First()).OrderByDescending(x=>x.HasBookFile && !x.BookFile.IsCollection)
+                var rows=list.GroupBy(h=>h.Url).Select(g=>g.First()).OrderByDescending(x=>x.HasOpds && x.BookFile.OpdsExact)
+                    .ThenByDescending(x=>x.HasBookFile && !x.BookFile.IsCollection).ThenByDescending(x=>x.HasOpds)
                     .ThenByDescending(x=>x.Source=="哔哩轻小说").ThenByDescending(x=>x.HasBookShare)
                     .ThenByDescending(x=>x.HasBookFile).ThenByDescending(x=>x.Group=="繁中电子书").ThenByDescending(x=>x.Rank).ToList();
                 editions=rows;ShowBookRows();
-                ShowAvailability(rows,e.Number,pending.Count,problem);
+                if(!lookup && pending.Count==0 && rows.Count==0){
+                    Text("BookSignalHint").Text="可以直接查找第 "+e.Number+" 卷";
+                    OfferRecovery("找书下载",LookupShelf);
+                }else ShowAvailability(rows,e.Number,pending.Count,problem);
                 Text("BookSignals").ToolTip=String.Join("\n",states);
                 Text("BookSiteNotes").Text=String.Join("\n",states);
                 if(pending.Count==0)break;
                 var task=await Task.WhenAny(pending);pending.Remove(task);
                 var batch=await task;
                 if(request!=bookRequest || closing)return;
+                if(task==opds){
+                    if(batch.Successful==0)problem="文库暂时不可用，请稍后重试";
+                    // Preserve the existing shelf's spelling, even if the query used a translation.
+                    // Keep original publication metadata intact for validation during transfer.
+                    foreach(var candidate in batch.Hits.Where(h=>h.HasOpds && h.BookFile.OpdsExact && h.BookFile.Series==e.DisplayTitle))
+                        candidate.BookFile.Series=local.Title;
+                }
                 if(task==index){
                     // Never put an unchecked file in the grid. Independent queues
                     // let the requested volume appear even if a collection times out.
@@ -441,22 +525,49 @@ partial class App {
             }
             var bili=list.FirstOrDefault(x=>x.Source=="哔哩轻小说");
             if(bili!=null)e.Catalog=Bili.Clean(bili.Url.Substring(0,bili.Url.LastIndexOf('/'))+"/catalog");
-        }catch(Exception ex){if(request==bookRequest)Status(ex.Message);}
+        }catch(Exception ex){
+            if(request==bookRequest){
+                Status(ex.Message);
+                if(Grid("BookResults").Items.Count==0){
+                    Text("BookSignalHint").Text="暂时无法查找，请稍后重试";
+                    OfferRecovery("重试",LookupShelf);
+                }
+            }
+        }
         finally{if(request==bookRequest)bookBusy=false;}
     }
     internal void ShowAvailability(List<Hit> rows,string volume,int pending,string problem=null){
         int bundles=rows.Count(h=>h.HasBookFile && h.BookFile.IsCollection);
         int shares=rows.Count(h=>h.HasBookShare);
-        bool file=rows.Any(h=>h.HasBookFile && !h.BookFile.IsCollection);
+        bool opds=rows.Any(h=>h.HasOpds);
+        bool file=rows.Any(h=>!h.HasOpds && h.HasBookFile && !h.BookFile.IsCollection);
+        UI<CheckBox>("OpdsTraditional").Visibility=opds?Visibility.Visible:Visibility.Collapsed;
+        FitBookOffers();
         bool directory=rows.Any(h=>h.Source=="哔哩轻小说");
         var more=UI<CheckBox>("BookBundles");
         more.Visibility=shares+bundles>0?Visibility.Visible:Visibility.Collapsed;
         more.Content=(shares==0?"查看合集":bundles==0?"查看网盘":"合集与网盘")+"  "+(bundles+shares);
-        string label=file?"可下载单卷 EPUB":problem??(pending>0?"查找单卷中…":directory?"有中文目录，未找到单卷 EPUB":"未找到单卷 EPUB");
+        bool exact=opds && rows.Any(h=>h.HasOpds && h.BookFile.OpdsExact);
+        if(onlineShelf && ShelfBook!=null && ShelfBook.Rows.Count==0 && bookData==null){
+            var match=rows.FirstOrDefault(h=>h.HasOpds && h.BookFile.OpdsExact);
+            Text("BookOwned").Text=match!=null?Video.Join("  ·  ",match.BookFile.OpdsAuthor,"第 "+volume+" 卷"):
+                pending>0?"正在查找…":opds?"相关书目":"第 "+volume+" 卷";
+            Btn("TrackBook").Visibility=opds && !exact?Visibility.Collapsed:Visibility.Visible;
+        }
+        string label=exact?"下载时核对卷号":file?"可下载单卷 EPUB":opds?"请核对书名和作者":
+            problem??(pending>0?"查找单卷中…":directory?"有中文目录，未找到单卷 EPUB":"未找到单卷 EPUB");
         UI<DockPanel>("BookAccess").Visibility=rows.Count>0 || problem!=null?Visibility.Visible:Visibility.Collapsed;
         Text("BookAvailability").Text="第 "+volume+" 卷  ·  "+label;
+        bool disabled=db.Disabled.Contains(EpubIndex.Site);
+        Btn("BookSourceSetup").Visibility=disabled && rows.Count>0?Visibility.Visible:Visibility.Collapsed;
         Text("BookSignalHint").Text=pending>0?"正在查找第 "+volume+" 卷…":shares+bundles>0?
-            "可查看右上方线索，请自行核对是否包含本卷。":problem!=null?"可以展开「来源和目录」查看详情。":"没有匹配的版本，可展开来源和目录。";
+            "另有合集或网盘资源，请核对是否包含本卷":disabled?"文库 EPUB 来源已关闭":
+            problem!=null?"暂时无法获取单卷，请稍后重试":"没有匹配的版本，试试其他书名或卷号";
+        if(pending>0 || rows.Any(h=>!h.HasBookShare && (!h.HasBookFile || !h.BookFile.IsCollection)))OfferRecovery();
+        else if(shares+bundles>0)OfferRecovery("查看其他资源",()=>{more.IsChecked=true;ShowBookRows();});
+        else if(disabled)OfferRecovery("选择来源",()=>OpenSourceSettings(true));
+        else if(problem!=null)OfferRecovery("重试",LookupShelf);
+        else OfferRecovery("修改书名",FocusShelfSearch);
         Text("BookSignals").Text=pending>0?"还有 "+pending+" 项查询中":rows.Select(h=>h.Source).Distinct().Count()+" 个来源有结果";
     }
     async void LoadBookArt(){
@@ -466,7 +577,11 @@ partial class App {
             var rows=PosterWall.Visible<Work>(Shelf).Where(w=>w.Cover==null && !bookArtTried.Contains(w)).Take(25).ToArray();
             foreach(var w in rows){
                 if(!Shelf.IsVisible || closing)return;
-                try{w.Cover=await Task.Run(()=>Posters.Get(CoverDirectory,w,false));}catch(Exception){}
+                if(!bookArtChecked.Add(w))continue;
+                try{
+                    var art=await Task.Run(()=>Posters.BookCover(CoverDirectory,w));
+                    if(w.Cover==null && !closing)w.Cover=art;
+                }catch(Exception){}
             }
             if(db.OfflineCovers){
                 foreach(var row in rows)bookArtTried.Add(row);

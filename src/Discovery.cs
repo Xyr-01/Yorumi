@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Input;
 using System.Windows.Media;
 
 partial class App {
@@ -16,23 +17,38 @@ partial class App {
     DateTime sampleDate;
     ItemsControl Picks { get{return UI<ItemsControl>("SearchPicks");} }
 
-    double discoveryLimit=1160;
+    double discoveryLimit=1160,discoveryHeight;
     void FitDiscovery(double height){
+        discoveryHeight=height;
         // Wide windows can have less vertical room than a small laptop. Keep two lines and the date.
         double pressure=height>0?Math.Min(1,Math.Max(0,(650-height)/62)):0;
         win.Resources["WelcomeInset"]=new Thickness(0,0,0,Math.Round(36*(1-pressure)));
         Text("SearchGreeting").Margin=new Thickness(18,0,0,Math.Round(26-9*pressure));
         var discovery=UI<StackPanel>("SearchDiscovery");
-        discovery.Margin=new Thickness(0,Math.Round(46-26*pressure),0,0);
+        discovery.Margin=new Thickness(0,Math.Round((Picks.HasItems?42:22)*(1-.55*pressure)),0,0);
         discoveryLimit=height<=0?1160:Math.Max(855,Math.Floor(1160-Math.Max(0,584-height)*3.65));
         FitPicks();
     }
     void FitPicks(){
         int count=Picks.Items.Count;
-        UI<StackPanel>("SearchDiscovery").MaxWidth=Math.Min(discoveryLimit,count==0?1160:count*232);
+        Picks.MaxWidth=count==1?232:Double.PositiveInfinity;
+        UI<StackPanel>("SearchDiscovery").MaxWidth=Math.Min(discoveryLimit,count==0?1160:Math.Max(420,count*232));
+    }
+    bool explicitVolume;
+    void FindNovelFromSearch(){
+        CloseMenus();CloseHints();
+        var text=Box("TitleBox").Text.Trim();
+        if(text==""){Tab=ShelfPage;FocusShelfSearch();return;}
+        // Parse before navigating. Never use a TV season as a novel's volume.
+        var entry=BookInput(text,"1","");
+        if(bookBusy && requestedBook!=null && requestedBook.Title==entry.Title && requestedBook.Number==entry.Number){
+            Tab=ShelfPage;return;
+        }
+        OpenShelfSearch(entry,true);
     }
     void SetupDiscovery(){
         SetupQueryActions();
+        Click("FromNovels",FindNovelFromSearch);
         Click("FromCalendar",()=>{
             if(sampleYear!=0 && (sampleYear!=seasonYear || sampleQuarter!=quarter))
                 SelectQuarter(sampleYear,sampleQuarter);
@@ -52,9 +68,30 @@ partial class App {
     }
     void SetupQueryActions(){
         var title=Box("TitleBox");
+        win.PreviewKeyDown+=delegate(object sender,KeyEventArgs args){
+            if(title.IsKeyboardFocused && args.Key==Key.Enter && Keyboard.Modifiers==ModifierKeys.Control &&
+                !choosingSubject && recordAction==null && airDetail==null){
+                args.Handled=true;
+                Btn("FromNovels").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            }
+        };
+        HintPanel.Opened+=delegate{if(explicitVolume)CloseHints();};
         UI<Popup>("ResultMenu").Opened+=delegate{if(win.IsActive)UI<ComboBox>("TeamFilter").Focus();};
         Action refresh=()=>{
             bool ready=!String.IsNullOrWhiteSpace(title.Text);
+            string unused;
+            // A volume suffix already determines the destination. Keep the original
+            // title intact on return and don't offer a conflicting TV season picker.
+            bool volume=false;
+            if(ready && !Book)try{volume=BookNumber.Split(title.Text,false,out unused)!=null;}
+                catch(Exception){/* Input validates incomplete or invalid volume numbers on submit. */}
+            if(volume)CloseHints();
+            if(volume!=explicitVolume){
+                explicitVolume=volume;
+                Btn("Search").Visibility=Btn("MoreSearch").Visibility=volume?Visibility.Collapsed:Visibility.Visible;
+                var season=UI<Border>("QuerySeason");
+                if(volume)season.Visibility=Visibility.Collapsed;else season.ClearValue(UIElement.VisibilityProperty);
+            }
             Btn("Add").IsEnabled=Btn("FilterApply").IsEnabled=ready;
             Text("SearchTip").Text=ready?"多个别名用 | 分隔":"输入片名后可搜索或加入等 BD";
         };
@@ -132,8 +169,13 @@ partial class App {
         int after=next?lastPickId:0;
         Btn("RefreshPicks").IsEnabled=false;
         try{
-            var page=await Task.Run(()=>CachedShows(dir,now,after));
+            AirQuarter prepared=null;
+            DateTime stamp=DateTime.MinValue;
+            var page=await Task.Run(()=>CachedShows(dir,now,after,(value,time)=>{
+                if(prepared==null){prepared=value;stamp=time;}
+            }));
             if(closing)return;
+            PrepareCalendar(prepared,stamp);
             sampleYear=page.Year;sampleQuarter=page.Quarter;
             var cards=page.Shows.Take(PickCount).ToArray();
             Picks.ItemsSource=cards;
@@ -142,9 +184,9 @@ partial class App {
                 sampleYear==now.Year && sampleQuarter==(now.Month-1)/3+1?"本季新番":
                 sampleYear+" 年"+"冬春夏秋"[sampleQuarter-1]+"季番剧";
             Btn("RefreshPicks").Visibility=page.Shows.Count>PickCount?Visibility.Visible:Visibility.Collapsed;
-            FitPicks();
+            FitDiscovery(discoveryHeight);
             if(next && Picks.IsVisible)EnterView(Picks,6,175,.28);
-            if(!works.Any(x=>!x.Novel) && cards.Length==PickCount && (!next || UI<ItemsControl>("SeasonSamples").Items.Count==0)){
+            if(!works.Any(x=>!x.Novel) && db.Marks.Count==0 && cards.Length==PickCount && (!next || UI<ItemsControl>("SeasonSamples").Items.Count==0)){
                 UI<ItemsControl>("SeasonSamples").ItemsSource=new[]{-2,2,-1,1,0}.Select(i=>new{
                     Left=196.0+80*i,Top=9.0+13*Math.Abs(i),Angle=7.0*i,Show=cards[i+2]
                 }).ToArray();
@@ -154,13 +196,16 @@ partial class App {
         catch(UnauthorizedAccessException){samplesChanged=true;if(next)Status("无法访问本季封面，已保留原有列表。");}
         finally{Btn("RefreshPicks").IsEnabled=true;}
     }
-    internal static AirQuarter CachedShows(string dir,DateTime today,int after){
+    internal static AirQuarter CachedShows(string dir,DateTime today,int after,Action<AirQuarter,DateTime> prepare=null){
         if(!Directory.Exists(dir))return new AirQuarter();
         // A quarter can change while offline. Label a recent cached season with its real date.
         for(int ago=0;ago<4;ago++){
             var day=today.AddMonths(-3*ago);
-            var page=AirQuarter.Load(dir,day.Year,(day.Month-1)/3+1);
+            int q=(day.Month-1)/3+1;
+            var stamp=prepare==null?DateTime.MinValue:File.GetLastWriteTimeUtc(AirQuarter.FileFor(dir,day.Year,q));
+            var page=AirQuarter.Load(dir,day.Year,q);
             if(page==null)continue;
+            if(prepare!=null)prepare(page,stamp);
             var pool=page.Shows.Where(x=>x.Platform=="TV" || x.Platform=="WEB")
                 .GroupBy(x=>x.Id).Select(g=>g.First()).ToList();
             var samples=new AirQuarter{Year=page.Year,Quarter=page.Quarter};
@@ -168,6 +213,7 @@ partial class App {
             for(int i=0;i<pool.Count && samples.Shows.Count<=PickCount;i++){
                 var show=pool[(start+i)%pool.Count];
                 show.Cover=show.LoadArt(dir,false);
+                show.CacheChecked=true;
                 if(show.Cover!=null)samples.Shows.Add(show);
             }
             if(samples.Shows.Count>=3)return samples;
