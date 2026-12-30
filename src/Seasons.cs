@@ -238,7 +238,8 @@ partial class App {
     volatile int calendarId;
     AirQuarter calendar,preparedQuarter;
     sealed class SeasonPosition {
-        public Airing Top,Selected;
+        public int Year,Quarter,TopId;
+        public int? SelectedId;
         public double Fraction;
         public int Sort,Day;
         public string Query;
@@ -248,9 +249,11 @@ partial class App {
     SeasonPosition CapturePosition(){
         var wall=PosterWall.Find(SeasonGrid);
         if(wall==null || wall.TopIndex>=SeasonGrid.Items.Count)return null;
+        var selected=SeasonGrid.SelectedItem as Airing;
         return new SeasonPosition{
-            Top=(Airing)SeasonGrid.Items[wall.TopIndex],Fraction=wall.TopFraction,
-            Selected=SeasonGrid.SelectedItem as Airing,Sort=UI<ComboBox>("AirOrder").SelectedIndex,
+            Year=calendar.Year,Quarter=calendar.Quarter,
+            TopId=((Airing)SeasonGrid.Items[wall.TopIndex]).Id,Fraction=wall.TopFraction,
+            SelectedId=selected==null?(int?)null:selected.Id,Sort=UI<ComboBox>("AirOrder").SelectedIndex,
             Day=airDay,Query=Box("SeasonQuery").Text,Facets=airFacets.Values.ToArray()
         };
     }
@@ -402,12 +405,14 @@ partial class App {
                 var prepared=preparedQuarter;
                 bool reuse=prepared!=null && prepared.Year==year && prepared.Quarter==q &&
                     File.Exists(file) && preparedStamp==File.GetLastWriteTimeUtc(file);
-                var restore=reuse?previousPosition:null;
-                // Hold at most one previous, complete quarter. Never retain a partial response.
-                if(complete && calendar.Shows.Count(r=>r.Cover!=null)<=96){
-                    preparedQuarter=calendar;
+                var restore=previousPosition!=null && previousPosition.Year==year && previousPosition.Quarter==q
+                    ?previousPosition:null;
+                // Keep a lightweight position even when the artwork must be discarded.
+                if(complete){
                     previousPosition=CapturePosition();
-                    preparedStamp=File.GetLastWriteTimeUtc(AirQuarter.FileFor(dir,calendar.Year,calendar.Quarter));
+                    preparedQuarter=calendar.Shows.Count(r=>r.Cover!=null)<=96?calendar:null;
+                    if(preparedQuarter!=null)
+                        preparedStamp=File.GetLastWriteTimeUtc(AirQuarter.FileFor(dir,calendar.Year,calendar.Quarter));
                 }else if(reuse){preparedQuarter=null;previousPosition=null;}
                 calendar=null;
                 if(reuse)calendar=prepared;
@@ -568,9 +573,9 @@ partial class App {
             if(restore!=null && restore.Sort==UI<ComboBox>("AirOrder").SelectedIndex &&
                 restore.Day==airDay && restore.Query==Box("SeasonQuery").Text && restore.Facets.SequenceEqual(airFacets.Values)){
                 var wall=PosterWall.Find(SeasonGrid);
-                int topIndex=rows.IndexOf(restore.Top);
+                int topIndex=rows.FindIndex(r=>r.Id==restore.TopId);
                 if(wall!=null && topIndex>=0){
-                    SeasonGrid.SelectedItem=rows.Contains(restore.Selected)?restore.Selected:rows[topIndex];
+                    SeasonGrid.SelectedItem=rows.FirstOrDefault(r=>r.Id==restore.SelectedId)??rows[topIndex];
                     wall.RestoreTop(topIndex,restore.Fraction);
                     return;
                 }
