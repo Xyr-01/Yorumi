@@ -139,6 +139,24 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Release -Fu
 - `--inventory` 依赖旧版测试索引。`--real` 仅适用于指定的回归样本，需显式设置 `YORUMI_TEST_LIBRARY`。只有已准备独立 qBittorrent 测试配置时再使用 `--test-client`、`--deliver`。请先阅读对应测试文件。
 
 
+### 番表首次进入诊断
+
+用 `-Next -Test` 构建后，在源码根目录运行。每条命令使用独立资料目录。诊断窗口透明且禁止激活，分页和封面使用本地合成数据。
+
+```powershell
+.\build\Tests.exe --calendar-interrupt
+foreach ($i in 1..5) {
+    .\build\Tests.exe --calendar-timing
+    .\build\Tests.exe --calendar-timing --idle --select-quarter
+}
+```
+
+- `--calendar-interrupt` 在工具栏完成测量后插入关闭或换季操作，检查是否继续布局、发送多余请求或写入旧季度。
+- `--calendar-timing` 每个进程输出一行 JSON。默认在首次布局后直接进入当季。`--idle` 让界面先运行 480 毫秒，`--select-quarter` 在进入前指定测试季度。比较版本时交替运行相同参数，保留所有样本。
+- 所有时间单位为毫秒。`layoutMs` 从创建测试应用计至首次布局完成。`clickMs`、`replyMs` 和 `rowsMs` 从开始导航计至同步调用返回、首批模拟响应生成和首个列表项完成布局。
+- `inputPeakMs` 与 `inputP95Ms` 统计输入优先级任务的排队时间，观察至首项布局后约 150 毫秒。`peakAtMs` 是最长等待开始时刻，`wakeGapMs` 是采样线程的最大唤醒间隔。透明窗口的布局计时无法代表屏幕帧率。
+- `layoutCpuMs`、`rowsCpuMs`、`peakCpuMs` 分别统计首布局、导航至首项、最长排队期间的进程 CPU 时间，包含后台线程。窗口意外激活或未取得有效样本时进程返回非零。
+
 ## 版本与素材
 
 [源码与开发记录](https://github.com/Xyr-01/Yorumi/blob/main/HANDOFF.md) · [第三方组件、许可证与源码](https://github.com/Xyr-01/Yorumi/blob/main/THIRD_PARTY.md)

@@ -811,7 +811,7 @@
   </DockPanel></TabItem>
   <TabItem Tag="M2.6 7 Q2.6 4.2 5.4 4.2 H16.6 Q19.4 4.2 19.4 7 V16.8 Q19.4 19.6 16.6 19.6 H5.4 Q2.6 19.6 2.6 16.8 Z M7 2 V6 M15 2 V6 M2.8 9.1 H19.2 M7.2 12.8 H8.2 M11 12.8 H12 M14.8 12.8 H15.8 M7.2 16 H8.2 M11 16 H12" Header="季度番表">
    <DockPanel>
-    <DockPanel DockPanel.Dock="Top" Margin="4,0,3,18">
+    <DockPanel Name="CalendarTools" DockPanel.Dock="Top" Margin="4,0,3,18">
      <Button DockPanel.Dock="Right" Name="SyncCalendar" Content="&#xE72C;" FontFamily="Segoe MDL2 Assets" ToolTip="刷新番表" AutomationProperties.Name="刷新番表" Margin="9,0,0,0"/>
      <Button DockPanel.Dock="Right" Name="CurrentQuarter" Content="本季" Padding="14,7" Margin="9,0,0,0"/>
      <Button DockPanel.Dock="Right" Name="AirFacets" Style="{StaticResource RoundTool}" Padding="13,0" Height="38" Background="{DynamicResource Field}" AutomationProperties.Name="筛选季度番表">
@@ -843,7 +843,7 @@
       </DockPanel>
      </Border>
     </DockPanel>
-    <DockPanel DockPanel.Dock="Top" Margin="5,0,4,15">
+    <DockPanel Name="CalendarDays" DockPanel.Dock="Top" Margin="5,0,4,15">
      <TextBlock Name="AirSeasonTitle" Text="放送日" DockPanel.Dock="Left" FontWeight="SemiBold" VerticalAlignment="Center" FontSize="18" Foreground="{DynamicResource Ink}" Margin="0,0,16,0"/>
      <ComboBox Name="AirOrder" DockPanel.Dock="Right" SelectedIndex="0" FontSize="13" Width="107" Height="33" AutomationProperties.Name="番表排序" ToolTip="按 Bangumi 热度、评分或首播日期排列">
       <ComboBoxItem>热度优先</ComboBoxItem><ComboBoxItem>评分优先</ComboBoxItem><ComboBoxItem>首播日期</ComboBoxItem>

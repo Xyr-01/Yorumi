@@ -11,6 +11,8 @@ partial class Tests {
     static partial void More();
     [STAThread] public static int Main(string[] args){
         try{
+            if(args.Contains("--calendar-timing")){CalendarTiming(args);return 0;}
+            if(args.Contains("--calendar-interrupt")){CalendarInterruptions();return 0;}
             if(args.Contains("--builtins")){BuiltinTests();return 0;}
             if(args.Contains("--experience")){ExperienceTests();return 0;}
             if(args.Contains("--opds")){

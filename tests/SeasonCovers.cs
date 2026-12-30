@@ -166,7 +166,7 @@ partial class Tests {
         WarmCalendarTests();
         ProgressiveCalendar();
         ColdQuarterSwitch();
-        ScrollingCalendar();
+        ScrollingCalendar(image);
         var changed=new Airing{Id=700,Image="first"};
         int requests=0;
         using(var gate=new ManualResetEventSlim())
@@ -182,7 +182,7 @@ partial class Tests {
             Assert(changed.Cover==null && requests==2,"a late image from an outdated URL never replaces a corrected poster");
         }
     }
-    static void ScrollingCalendar(){
+    static void ScrollingCalendar(BitmapImage image){
         var app=Isolated();
         app.db.OfflineCovers=app.db.OfflineHints=app.db.ReduceMotion=true;
         app.win.WindowState=WindowState.Normal;app.win.Width=1360;app.win.Height=800;
@@ -222,6 +222,16 @@ partial class Tests {
             app.SelectQuarter(2024,1);
             WaitFor(()=>sync.IsEnabled && grid.SelectedItem==selected && Math.Abs(wall.VerticalOffset-top)<1,3);
             Assert(grid.SelectedItem==selected && Math.Abs(wall.VerticalOffset-top)<1,"switching back restores selection and the partially visible row");
+            // Exceed the retained artwork limit so the next visit must reload the XML.
+            foreach(var row in grid.Items.Cast<Airing>().Take(97))row.Cover=image;
+            app.SelectQuarter(2024,2);
+            WaitFor(()=>sync.IsEnabled && grid.Items.Count==160 && ((Airing)grid.Items[0]).Id==2000,3);
+            app.SelectQuarter(2024,1);
+            WaitFor(()=>sync.IsEnabled && grid.Items.Count==160 && ((Airing)grid.Items[0]).Id==1000,3);
+            grid.UpdateLayout();
+            var restored=grid.SelectedItem as Airing;
+            Assert(restored!=null && restored!=selected && restored.Id==((Airing)selected).Id && Math.Abs(wall.VerticalOffset-top)<1,
+                "returning to a large quarter restores selection and partial scroll after reloading from disk");
             wall.SetVerticalOffset(wall.VerticalOffset-108);grid.UpdateLayout();
             var source=(System.Collections.ObjectModel.ObservableCollection<Airing>)grid.ItemsSource;
             source.RemoveAt(wall.TopIndex+1);
@@ -230,6 +240,13 @@ partial class Tests {
             Assert(PosterWall.Visible<Airing>(grid).All(r=>grid.Items.Contains(r) &&
                 ((ListBoxItem)grid.ItemContainerGenerator.ContainerFromItem(r)).DataContext==r),
                 "recycling retains correct bindings across reverse scroll, removal and move");
+            app.SelectQuarter(2024,2);
+            WaitFor(()=>sync.IsEnabled && grid.Items.Count==160 && ((Airing)grid.Items[0]).Id==2000,3);
+            app.UI<ComboBox>("AirOrder").SelectedIndex=2;
+            app.SelectQuarter(2024,1);
+            WaitFor(()=>sync.IsEnabled && grid.Items.Count==160 && ((Airing)grid.Items[0]).Id==1000,3);
+            grid.UpdateLayout();
+            Assert(grid.SelectedIndex==0 && wall.VerticalOffset==0,"changing sort order invalidates the previous position");
             int skipped=0;
             app.calendarRequest=(url,json)=>{
                 if(json.Contains("2024-10-01") && !json.Contains("2024-07-01"))Interlocked.Increment(ref skipped);
@@ -349,9 +366,19 @@ partial class Tests {
         };
         try{
             app.win.Show();
+            WaitFor(()=>PosterWall.Find(list)!=null,3);
+            var emptyWall=PosterWall.Find(list);
+            Assert(emptyWall!=null && !list.IsVisible && list.ItemsSource==null && list.SelectedIndex==-1 &&
+                requests==0 && !File.Exists(file),
+                "idle calendar layout prepares an empty wall without fetching or binding a quarter");
             app.SelectQuarter(2024,3);
             app.UI<TabControl>("Tabs").SelectedIndex=App.CalendarPage;
+            Assert(list.ItemsSource==null && list.SelectedIndex==-1 && !refresh.IsEnabled &&
+                app.UI<Border>("AirFooter").Visibility==Visibility.Collapsed &&
+                app.UI<TextBlock>("CalendarCount").Text=="正在加载…",
+                "first uncached open shows loading controls without binding a throwaway list");
             WaitFor(()=>list.Items.Count==20 && App.FindScroll(list)!=null && App.FindScroll(list).ScrollableHeight>0,4);
+            Assert(PosterWall.Find(list)==emptyWall,"the first results reuse the prepared calendar wall");
             Assert(list.Items.Count==20 && !refresh.IsEnabled && !File.Exists(file),"first page is usable before the last page and is never the saved quarter");
             var source=list.ItemsSource;
             var scroll=App.FindScroll(list);
