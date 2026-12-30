@@ -262,18 +262,31 @@ partial class App {
     // Search already reads the local quarter for its recommendations. Reuse the
     // same rows and decode at most one screen while the user is on the home page.
     void PrepareCalendar(AirQuarter page,DateTime stamp){
-        if(page==null || preparedQuarter!=null || calendar!=null || loadingQuarter!=0 || closing ||
+        if(preparedQuarter!=null || calendar!=null || loadingQuarter!=0 || closing ||
             win.WindowState==WindowState.Minimized || SeasonGrid.IsVisible)return;
-        preparedQuarter=page;preparedStamp=stamp;
         double scale=UI<DockPanel>("Shell").LayoutTransform.Value.M11;
         double width=Math.Max(800,win.ActualWidth/scale-172);
         double height=Math.Max(400,win.ActualHeight/scale-175);
+        if(page==null){
+            if(calendarId==0)PrepareCalendarControls(new Size(width,height));
+            return;
+        }
+        preparedQuarter=page;preparedStamp=stamp;
         int count=Math.Min(48,(int)Math.Round(width/183)*(int)Math.Ceiling(height/285));
         var rows=page.Shows.Where(r=>r.CalendarLabels.Format=="TV" || r.CalendarLabels.Format=="WEB").ToList();
         var first=rows.Take(count).ToArray();
         seasonCovers.SetViewport(first,first.Length,false);
         if(page.Year==seasonYear && page.Quarter==quarter && first.Length>0)
             PrepareCalendarCards(page,first,rows,width,height);
+    }
+    // With no cached season, build just the control templates between input events.
+    async void PrepareCalendarControls(Size size){
+        foreach(var control in new FrameworkElement[]{UI<DockPanel>("CalendarTools"),UI<DockPanel>("CalendarDays"),SeasonGrid}){
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            if(closing || calendarId!=0 || preparedQuarter!=null || win.WindowState==WindowState.Minimized ||
+                SeasonGrid.IsVisible || SeasonGrid.ItemsSource!=null)return;
+            control.Measure(size);
+        }
     }
     // Create only the first screen's WPF templates, in small idle slices. The
     // real list reuses the containers and appends the rest when the tab opens.
@@ -423,7 +436,9 @@ partial class App {
                     calendar=saved;
                 }else if(!win.IsLoaded)calendar=AirQuarter.Load(dir,year,q);
                 streamingQuarter=calendar==null;
-                ShowCalendar(restore:restore);
+                // On the first cache miss there is no previous list to clear.
+                if(calendar==null && SeasonGrid.ItemsSource==null)ShowCalendarStatus(new List<Airing>(),0);
+                else ShowCalendar(restore:restore);
             }else ShowCalendarEmpty();
             cold=calendar==null;
             // When arrow keys fly across several uncached quarters, coalesce
@@ -526,6 +541,13 @@ partial class App {
         double width=Math.Max(280,list.ActualWidth-SystemParameters.VerticalScrollBarWidth-3);
         list.Tag=Math.Floor(width/Math.Max(2,Math.Round(width/size)));
     }
+    void ShowCalendarStatus(List<Airing> candidates,int count){
+        UI<Border>("AirFooter").Visibility=count>0?Visibility.Visible:Visibility.Collapsed;
+        Text("CalendarCount").Text=calendar==null?"":count+" 部";
+        Text("AirSeasonTitle").ToolTip=seasonYear+" 年 · "+"冬春夏秋"[quarter-1]+"季";
+        UpdateAirFilters(candidates,count);
+        ShowCalendarEmpty();
+    }
     void ShowCalendar(AirQuarter page=null,bool stagePage=false,SeasonPosition restore=null){
         int firstNew=stagePage && calendar!=null?calendar.Shows.Count:0;
         if(page!=null)calendar=page;
@@ -564,11 +586,7 @@ partial class App {
         }else SeasonGrid.ItemsSource=new ObservableCollection<Airing>(rows);
         PosterWall.StagePage(SeasonGrid,stagePage && rows.Count>0);
         QueueCalendarArt();
-        UI<Border>("AirFooter").Visibility=rows.Count>0?Visibility.Visible:Visibility.Collapsed;
-        Text("CalendarCount").Text=calendar==null?"":rows.Count+" 部";
-        Text("AirSeasonTitle").ToolTip=seasonYear+" 年 · "+"冬春夏秋"[quarter-1]+"季";
-        UpdateAirFilters(candidates,rows.Count);
-        ShowCalendarEmpty();
+        ShowCalendarStatus(candidates,rows.Count);
         if(rows.Count>0 && (!append && !insert || old==null)){
             if(restore!=null && restore.Sort==UI<ComboBox>("AirOrder").SelectedIndex &&
                 restore.Day==airDay && restore.Query==Box("SeasonQuery").Text && restore.Facets.SequenceEqual(airFacets.Values)){

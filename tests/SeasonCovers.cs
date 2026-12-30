@@ -366,9 +366,19 @@ partial class Tests {
         };
         try{
             app.win.Show();
+            WaitFor(()=>PosterWall.Find(list)!=null,3);
+            var emptyWall=PosterWall.Find(list);
+            Assert(emptyWall!=null && !list.IsVisible && list.ItemsSource==null && list.SelectedIndex==-1 &&
+                requests==0 && !File.Exists(file),
+                "idle calendar layout prepares an empty wall without fetching or binding a quarter");
             app.SelectQuarter(2024,3);
             app.UI<TabControl>("Tabs").SelectedIndex=App.CalendarPage;
+            Assert(list.ItemsSource==null && list.SelectedIndex==-1 && !refresh.IsEnabled &&
+                app.UI<Border>("AirFooter").Visibility==Visibility.Collapsed &&
+                app.UI<TextBlock>("CalendarCount").Text=="正在加载…",
+                "first uncached open shows loading controls without binding a throwaway list");
             WaitFor(()=>list.Items.Count==20 && App.FindScroll(list)!=null && App.FindScroll(list).ScrollableHeight>0,4);
+            Assert(PosterWall.Find(list)==emptyWall,"the first results reuse the prepared calendar wall");
             Assert(list.Items.Count==20 && !refresh.IsEnabled && !File.Exists(file),"first page is usable before the last page and is never the saved quarter");
             var source=list.ItemsSource;
             var scroll=App.FindScroll(list);
